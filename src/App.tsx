@@ -771,10 +771,13 @@ export default function App() {
   };
 
   const activeRaceModeLabel: '3d' | '2d' = playMode === '2d' || webglUnavailable ? '2d' : '3d';
+  const isEarlyGrades = profile.selectedGrade <= 2;
 
   return (
     <main
-      className="relative h-screen h-[100dvh] w-screen overflow-hidden bg-[#0b1324]"
+      className={`relative h-screen h-[100dvh] w-screen overflow-hidden bg-[#0b1324] ${
+        isEarlyGrades ? 'early-grades-caps uppercase tracking-wide' : ''
+      }`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >

@@ -272,7 +272,8 @@ export function StartOverlay({
 
             {isEarlyGrades && (
               <p className="rounded-xl border border-sky-400/30 bg-sky-950/35 px-3 py-2 text-sm font-medium text-sky-100">
-                1º e 2º ano: letras maiores, dicas curtas e velocidade <strong>Suave</strong> sugerida.
+                1º e 2º ano: letra em caixa alta, letras maiores, dicas curtas e velocidade{' '}
+                <strong>Suave</strong> sugerida.
               </p>
             )}
           </div>

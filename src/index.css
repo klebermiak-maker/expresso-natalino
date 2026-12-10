@@ -33,6 +33,15 @@
   }
 }
 
+.early-grades-caps,
+.early-grades-caps button,
+.early-grades-caps input,
+.early-grades-caps select,
+.early-grades-caps textarea {
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

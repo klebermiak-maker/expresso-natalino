@@ -194,7 +194,9 @@ export function BnccChallengeModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="bncc-challenge-title"
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-amber-400/45 bg-[#0c162b] p-5 shadow-2xl sm:p-7"
+        className={`max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-amber-400/45 bg-[#0c162b] p-5 shadow-2xl sm:p-7 ${
+          isEarlyGrades ? 'early-grades-caps uppercase tracking-wide' : ''
+        }`}
       >
         {/* Screen-reader assertive live region for answer feedback */}
         <div role="status" aria-live="assertive" aria-atomic="true" className="sr-only">
