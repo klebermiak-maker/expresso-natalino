@@ -1,0 +1,6 @@
+{
+  "name": "Expresso Natalino Itaúba 3D",
+  "description": "Corrida 3D do Papai Noel saindo da Escola Municipal Educandário por todos os bairros de Itaúba - Mato Grosso com coleta de presentes, oficina do trenó, mapa real com Google Maps e desafios BNCC do 1º ao 9º ano.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
