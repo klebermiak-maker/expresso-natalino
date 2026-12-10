@@ -84,6 +84,7 @@ export default function App() {
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [webglError, setWebglError] = useState(false);
+  const [currentSongTitle, setCurrentSongTitle] = useState('Jingle Bells');
 
   const [streetBanner, setStreetBanner] = useState<{ name: string; subtitle: string } | null>(null);
   const [floatingToast, setFloatingToast] = useState<{
@@ -108,10 +109,12 @@ export default function App() {
   useEffect(() => {
     if (screen === 'playing') {
       soundEngine.setMusicTrack('race', false);
+      setCurrentSongTitle(soundEngine.getCurrentSongTitle());
     } else if (screen === 'challenge' || screen === 'paused') {
       soundEngine.setMusicTrack('race', true);
     } else if (screen === 'garage') {
       soundEngine.setMusicTrack('garage', false);
+      setCurrentSongTitle(soundEngine.getCurrentSongTitle());
     } else {
       soundEngine.setMusicTrack('none', false);
     }
@@ -250,6 +253,14 @@ export default function App() {
           e.preventDefault();
           setProfile((prev) => ({ ...prev, speedFactor: 1.0 }));
           engineRef.current?.setSpeedFactor(1.0, true);
+        } else if (e.key === 'm' || e.key === 'M') {
+          e.preventDefault();
+          soundEngine.unlock();
+          const title = soundEngine.nextSong();
+          setCurrentSongTitle(title);
+          setFloatingToast({ id: Date.now(), text: `MÚSICA: ${title.toUpperCase()}`, tone: 'cyan' });
+          if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+          toastTimerRef.current = window.setTimeout(() => setFloatingToast(null), 1800);
         } else if (e.key === 'e' || e.key === 'E') {
           e.preventDefault();
           engineRef.current?.triggerBnccChallengeNow();
@@ -341,6 +352,17 @@ export default function App() {
     soundEngine.unlock();
     setProfile((prev) => ({ ...prev, musicMuted: !prev.musicMuted }));
   };
+
+  const handleNextSong = useCallback(() => {
+    soundEngine.unlock();
+    const title = soundEngine.nextSong();
+    setCurrentSongTitle(title);
+    if (screenRef.current === 'playing') {
+      setFloatingToast({ id: Date.now(), text: `MÚSICA: ${title.toUpperCase()}`, tone: 'cyan' });
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => setFloatingToast(null), 1800);
+    }
+  }, []);
 
   const handleChangeSpeedFactor = useCallback((nextFactor: number, announce = false) => {
     const clamped = clampSpeedFactor(nextFactor);
@@ -537,6 +559,7 @@ export default function App() {
           paused={screen === 'paused'}
           muted={profile.muted}
           musicMuted={profile.musicMuted}
+          currentSongTitle={currentSongTitle}
           isFullscreen={isFullscreen}
           streetBanner={streetBanner}
           floatingToast={floatingToast}
@@ -548,6 +571,7 @@ export default function App() {
           onTriggerChallengeNow={() => engineRef.current?.triggerBnccChallengeNow()}
           onTogglePause={handleTogglePause}
           onQuitToMenu={handleBackToMenu}
+          onNextSong={handleNextSong}
           onToggleMusic={handleToggleMusic}
           onToggleMute={handleToggleMute}
           onToggleFullscreen={handleToggleFullscreen}
@@ -569,11 +593,13 @@ export default function App() {
       {screen === 'garage' && (
         <GarageModal
           profile={profile}
+          currentSongTitle={currentSongTitle}
           onUpgrade={handleUpgrade}
           onSelectOrBuyPaint={handleSelectOrBuyPaint}
           onSelectOrBuyRunner={handleSelectOrBuyRunner}
           onSelectOrBuyTrail={handleSelectOrBuyTrail}
           onSelectOrBuyAccessory={handleSelectOrBuyAccessory}
+          onNextSong={handleNextSong}
           onToggleMusic={handleToggleMusic}
           onToggleMute={handleToggleMute}
           onClose={handleBackToMenu}

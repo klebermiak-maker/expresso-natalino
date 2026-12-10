@@ -18,6 +18,7 @@ import {
   Play,
   Plus,
   Shield,
+  SkipForward,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ interface GameHudProps {
   paused: boolean;
   muted: boolean;
   musicMuted: boolean;
+  currentSongTitle: string;
   isFullscreen: boolean;
   streetBanner: { name: string; subtitle: string } | null;
   floatingToast: { id: number; text: string; tone: 'gold' | 'cyan' | 'rose' } | null;
@@ -48,6 +50,7 @@ interface GameHudProps {
   onTriggerChallengeNow: () => void;
   onTogglePause: () => void;
   onQuitToMenu: () => void;
+  onNextSong: () => void;
   onToggleMusic: () => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
@@ -60,6 +63,7 @@ export function GameHud({
   paused,
   muted,
   musicMuted,
+  currentSongTitle,
   isFullscreen,
   streetBanner,
   floatingToast,
@@ -71,6 +75,7 @@ export function GameHud({
   onTriggerChallengeNow,
   onTogglePause,
   onQuitToMenu,
+  onNextSong,
   onToggleMusic,
   onToggleMute,
   onToggleFullscreen,
@@ -192,9 +197,20 @@ export function GameHud({
 
           <button
             type="button"
+            onClick={onNextSong}
+            disabled={musicMuted || muted}
+            aria-label={`Trocar música natalina (atual: ${currentSongTitle})`}
+            title={`Trocar música (M) · Atual: ${currentSongTitle}`}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-[#0b1426]/88 text-amber-200 transition-colors hover:bg-slate-800 disabled:opacity-40"
+          >
+            <SkipForward className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleMusic}
             aria-label={musicMuted ? 'Ativar música natalina' : 'Silenciar música natalina'}
-            title={musicMuted ? 'Ativar música natalina' : 'Silenciar música natalina'}
+            title={musicMuted ? 'Ativar música natalina' : `Música: ${currentSongTitle}`}
             className={`flex h-10 w-10 items-center justify-center rounded-xl border bg-[#0b1426]/88 transition-colors hover:bg-slate-800 ${
               musicMuted || muted
                 ? 'border-white/10 text-slate-500'

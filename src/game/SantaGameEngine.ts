@@ -156,6 +156,8 @@ export class SantaGameEngine {
   private distance = 0;
   private score = 0;
   private giftsCollected = 0;
+  private giftStreak = 0;
+  private giftStreakTimer = 0;
   private starsEarned = 0;
   private lives = 3;
   private maxLives = 3;
@@ -601,6 +603,8 @@ export class SantaGameEngine {
     this.distance = 0;
     this.score = 0;
     this.giftsCollected = 0;
+    this.giftStreak = 0;
+    this.giftStreakTimer = 0;
     this.starsEarned = 0;
     this.maxLives = 2 + Math.floor(this.upgrades.shield / 2);
     this.lives = this.maxLives;
@@ -1060,6 +1064,13 @@ export class SantaGameEngine {
         this.sleigh.bodyGroup.visible = true;
       }
 
+      if (this.giftStreakTimer > 0) {
+        this.giftStreakTimer = Math.max(0, this.giftStreakTimer - dt);
+        if (this.giftStreakTimer === 0) {
+          this.giftStreak = 0;
+        }
+      }
+
       if (this.timeSlowTimer > 0) {
         this.timeSlowTimer = Math.max(0, this.timeSlowTimer - dt);
         if (this.timeSlowTimer === 0) {
@@ -1165,6 +1176,9 @@ export class SantaGameEngine {
           const dist2d = Math.hypot(dx, dz);
 
           if (dist2d < magnetRadius && g.mesh.position.z < 2) {
+            if (Math.abs(dx) > 1.25 && this.upgrades.magnet >= 2) {
+              soundEngine.playMagnetPull();
+            }
             g.mesh.position.x = THREE.MathUtils.damp(g.mesh.position.x, this.sleighX, 11, dt);
             g.mesh.position.z = THREE.MathUtils.damp(g.mesh.position.z, -0.5, 9, dt);
           }
@@ -1173,14 +1187,19 @@ export class SantaGameEngine {
             g.collected = true;
             g.mesh.visible = false;
             this.giftsCollected += 1;
-            const pts = (g.isGolden ? 150 : 40) * this.combo;
+            this.giftStreak += 1;
+            this.giftStreakTimer = 1.9;
+            const streakBonus = !g.isGolden && this.giftStreak % 5 === 0 ? 50 : 0;
+            const pts = (g.isGolden ? 150 : 40) * this.combo + streakBonus;
             const stars = g.isGolden ? 15 : 4;
             this.score += pts;
             this.starsEarned += stars;
             this.turboCharge = Math.min(100, this.turboCharge + (g.isGolden ? 18 : 7));
-            soundEngine.playGift(g.isGolden);
+            soundEngine.playGift(g.isGolden, this.giftStreak);
             if (g.isGolden) {
               this.callbacks.onFloatingFeedback(`PRESENTE DOURADO +${pts}`, 'gold');
+            } else if (streakBonus > 0) {
+              this.callbacks.onFloatingFeedback(`SEQUÊNCIA ${this.giftStreak} PRESENTES! +${streakBonus}`, 'gold');
             }
           }
         }

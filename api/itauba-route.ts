@@ -91,7 +91,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
     ].join(' ');
 
     const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
       contents: prompt,
       config: {
         tools: [{ googleMaps: {} }],

@@ -5,6 +5,7 @@ import {
   Music,
   Palette,
   Play,
+  SkipForward,
   Sparkles,
   Star,
   Volume2,
@@ -31,11 +32,13 @@ import {
 
 interface GarageModalProps {
   profile: PlayerProfile;
+  currentSongTitle: string;
   onUpgrade: (key: keyof SleighUpgrades) => void;
   onSelectOrBuyPaint: (id: SleighPaintId) => void;
   onSelectOrBuyRunner: (id: SleighRunnerId) => void;
   onSelectOrBuyTrail: (id: SleighTrailId) => void;
   onSelectOrBuyAccessory: (id: SleighAccessoryId) => void;
+  onNextSong: () => void;
   onToggleMusic: () => void;
   onToggleMute: () => void;
   onClose: () => void;
@@ -46,11 +49,13 @@ type GarageTab = 'upgrades' | 'paint' | 'runner' | 'trail' | 'accessory';
 
 export function GarageModal({
   profile,
+  currentSongTitle,
   onUpgrade,
   onSelectOrBuyPaint,
   onSelectOrBuyRunner,
   onSelectOrBuyTrail,
   onSelectOrBuyAccessory,
+  onNextSong,
   onToggleMusic,
   onToggleMute,
   onClose,
@@ -80,10 +85,15 @@ export function GarageModal({
             Menu
           </button>
 
-          <div className="rounded-xl border border-white/15 bg-[#0b1426]/90 px-4 py-2">
-            <h2 className="font-display text-base font-bold text-white sm:text-lg">
+          <div className="rounded-xl border border-white/15 bg-[#0b1426]/90 px-4 py-1.5">
+            <h2 className="font-display text-base font-bold leading-tight text-white sm:text-lg">
               Oficina do Trenó · Itaúba - MT
             </h2>
+            {!profile.musicMuted && !profile.muted && (
+              <div className="text-[11px] text-amber-200/85">
+                Tocando: {currentSongTitle}
+              </div>
+            )}
           </div>
         </div>
 
@@ -95,9 +105,20 @@ export function GarageModal({
 
           <button
             type="button"
+            onClick={onNextSong}
+            disabled={profile.musicMuted || profile.muted}
+            aria-label={`Trocar música da oficina (atual: ${currentSongTitle})`}
+            title={`Trocar música da oficina · Atual: ${currentSongTitle}`}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-[#0b1426]/90 text-amber-200 transition-colors hover:bg-slate-800 disabled:opacity-40"
+          >
+            <SkipForward className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleMusic}
             aria-label={profile.musicMuted ? 'Ativar música natalina' : 'Silenciar música natalina'}
-            title={profile.musicMuted ? 'Ativar música natalina' : 'Silenciar música natalina'}
+            title={profile.musicMuted ? 'Ativar música natalina' : `Música: ${currentSongTitle}`}
             className={`flex h-10 w-10 items-center justify-center rounded-xl border bg-[#0b1426]/90 transition-colors hover:bg-slate-800 ${
               profile.musicMuted || profile.muted
                 ? 'border-white/10 text-slate-500'
