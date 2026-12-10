@@ -4,7 +4,16 @@ export type SubjectFilter = 'misto' | 'portugues' | 'matematica';
 
 export type SubjectType = 'portugues' | 'matematica';
 
-export type GameScreen = 'menu' | 'playing' | 'paused' | 'challenge' | 'garage' | 'gameover';
+export type PlayMode = '3d' | '2d' | 'quiz';
+
+export type GameScreen =
+  | 'menu'
+  | 'playing'
+  | 'paused'
+  | 'challenge'
+  | 'garage'
+  | 'gameover'
+  | 'quizSummary';
 
 export interface BnccQuestion {
   id: string;
@@ -28,6 +37,17 @@ export interface BnccHistoryEntry {
   correct: boolean;
   bonusPoints: number;
   street: string;
+  prompt?: string;
+  selectedOption?: string;
+  correctOption?: string;
+  explanation?: string;
+}
+
+export interface QuizSessionSummary {
+  answered: number;
+  correct: number;
+  bonusPoints: number;
+  starsEarned: number;
 }
 
 export type SleighPaintId = 'natal' | 'ouro_itauba' | 'azul_polar' | 'verde_mato' | 'estrela_guia';

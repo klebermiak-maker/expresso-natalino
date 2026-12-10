@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BnccChallengeModal } from './components/BnccChallengeModal';
+import {
+  BnccChallengeModal,
+  BONUS_TIME_SEC,
+  ChallengeDraftState,
+} from './components/BnccChallengeModal';
 import { BnccReportModal } from './components/BnccReportModal';
 import { GameHud } from './components/GameHud';
 import { GameOverModal } from './components/GameOverModal';
 import { GarageModal } from './components/GarageModal';
+import { QuizSummaryModal } from './components/QuizSummaryModal';
 import { RouteMapModal } from './components/RouteMapModal';
 import { StartOverlay } from './components/StartOverlay';
+import { WebglRecoveryModal } from './components/WebglRecoveryModal';
 import { pickNextBnccQuestion } from './data/bnccQuestions';
 import {
   clampSpeedFactor,
@@ -18,6 +24,12 @@ import {
   SLEIGH_TRAILS,
   UPGRADE_SPECS,
 } from './data/sleighConfig';
+import {
+  EngineCallbacks,
+  ISantaRaceEngine,
+  RunRecoverySnapshot,
+} from './game/raceEngine';
+import { Santa2DGameEngine } from './game/Santa2DGameEngine';
 import { SantaGameEngine } from './game/SantaGameEngine';
 import { soundEngine } from './game/sound';
 import {
@@ -25,6 +37,8 @@ import {
   GameScreen,
   GradeLevel,
   PlayerProfile,
+  PlayMode,
+  QuizSessionSummary,
   RunTelemetry,
   SleighAccessoryId,
   SleighPaintId,
@@ -59,11 +73,23 @@ const INITIAL_TELEMETRY: RunTelemetry = {
   timeSlowDuration: 6.5,
 };
 
+function createInitialChallengeDraft(): ChallengeDraftState {
+  return {
+    selectedIdx: null,
+    showHint: false,
+    eliminatedIdx: null,
+    timeLeft: BONUS_TIME_SEC,
+    reward: null,
+  };
+}
+
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
-  const engineRef = useRef<SantaGameEngine | null>(null);
+  const engineRef = useRef<ISantaRaceEngine | null>(null);
+  const engineKindRef = useRef<'3d' | '2d' | null>(null);
   const recentQuestionIdsRef = useRef<string[]>([]);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const runCommittedRef = useRef(false);
 
   const [profile, setProfile] = useState<PlayerProfile>(() => loadPlayerProfile());
   const profileRef = useRef(profile);
@@ -73,17 +99,38 @@ export default function App() {
   const screenRef = useRef<GameScreen>('menu');
   screenRef.current = screen;
 
+  const [playMode, setPlayMode] = useState<PlayMode>('3d');
+  const playModeRef = useRef<PlayMode>('3d');
+  playModeRef.current = playMode;
+
   const [telemetry, setTelemetry] = useState<RunTelemetry>(INITIAL_TELEMETRY);
+  const telemetryRef = useRef<RunTelemetry>(INITIAL_TELEMETRY);
+  telemetryRef.current = telemetry;
+
   const [activeQuestion, setActiveQuestion] = useState<BnccQuestion | null>(null);
+  const [challengeDraft, setChallengeDraft] = useState<ChallengeDraftState>(() =>
+    createInitialChallengeDraft(),
+  );
   const [pendingChallengeResult, setPendingChallengeResult] = useState<{
     correct: boolean;
     speedRatio: number;
   } | null>(null);
+
+  const [quizSummary, setQuizSummary] = useState<QuizSessionSummary>({
+    answered: 0,
+    correct: 0,
+    starsEarned: 0,
+    bonusPoints: 0,
+  });
+  const [quizStreak, setQuizStreak] = useState(0);
+  const [lastRunScore, setLastRunScore] = useState(0);
+
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [showBnccReport, setShowBnccReport] = useState(false);
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [webglError, setWebglError] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [recoverySnapshot, setRecoverySnapshot] = useState<RunRecoverySnapshot | null>(null);
   const [currentSongTitle, setCurrentSongTitle] = useState('Jingle Bells');
 
   const [streetBanner, setStreetBanner] = useState<{ name: string; subtitle: string } | null>(null);
@@ -96,7 +143,7 @@ export default function App() {
   const streetTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Persist profile changes & keep sound + 3D sleigh synced
+  // Persist profile changes & keep sound + active sleigh engine synced
   useEffect(() => {
     savePlayerProfile(profile);
     soundEngine.setMuted(profile.muted);
@@ -111,14 +158,14 @@ export default function App() {
       soundEngine.setMusicTrack('race', false);
       setCurrentSongTitle(soundEngine.getCurrentSongTitle());
     } else if (screen === 'challenge' || screen === 'paused') {
-      soundEngine.setMusicTrack('race', true);
+      soundEngine.setMusicTrack(playMode === 'quiz' ? 'none' : 'race', true);
     } else if (screen === 'garage') {
       soundEngine.setMusicTrack('garage', false);
       setCurrentSongTitle(soundEngine.getCurrentSongTitle());
     } else {
       soundEngine.setMusicTrack('none', false);
     }
-  }, [screen]);
+  }, [screen, playMode]);
 
   // Unlock Web Audio cleanly on first user interaction
   useEffect(() => {
@@ -157,75 +204,158 @@ export default function App() {
     }
   }, [requestEnterFullscreen]);
 
-  // Mount Three.js engine once in isolated ref container
-  useEffect(() => {
-    const mountEl = canvasMountRef.current;
-    if (!mountEl) return;
+  // Commit run stats once per run (never duplicates BNCC counts or stars on crash recovery)
+  const commitRunProgressOnce = useCallback(
+    (stats: { score: number; distance: number; gifts: number; starsEarned: number }) => {
+      if (runCommittedRef.current) return;
+      runCommittedRef.current = true;
+      setLastRunScore(stats.score);
+      const prevBest = profileRef.current.bestScore;
+      setIsNewRecord(stats.score > prevBest);
+      setProfile((prev) => ({
+        ...prev,
+        stars: prev.stars + stats.starsEarned,
+        bestScore: Math.max(prev.bestScore, stats.score),
+        bestDistance: Math.max(prev.bestDistance, stats.distance),
+        totalGifts: prev.totalGifts + stats.gifts,
+      }));
+    },
+    [],
+  );
 
-    try {
-      const engine = new SantaGameEngine(
-        mountEl,
-        profileRef.current.customization,
-        profileRef.current.upgrades,
-        {
-          onTelemetry: (tel) => setTelemetry(tel),
-          onTriggerBnccChallenge: () => {
-            const p = profileRef.current;
-            const q = pickNextBnccQuestion(
-              p.selectedGrade,
-              p.selectedSubject,
-              recentQuestionIdsRef.current,
-            );
-            recentQuestionIdsRef.current = [...recentQuestionIdsRef.current.slice(-10), q.id];
-            setPendingChallengeResult(null);
-            setActiveQuestion(q);
-            setScreen('challenge');
-          },
-          onGameOver: (finalTel) => {
-            soundEngine.playGameOver();
-            const prevBest = profileRef.current.bestScore;
-            setIsNewRecord(finalTel.score > prevBest);
-            setProfile((prev) => ({
-              ...prev,
-              stars: prev.stars + finalTel.starsEarned,
-              bestScore: Math.max(prev.bestScore, finalTel.score),
-              bestDistance: Math.max(prev.bestDistance, finalTel.distance),
-              totalGifts: prev.totalGifts + finalTel.gifts,
-              totalBnccCorrect: prev.totalBnccCorrect + finalTel.bnccCorrect,
-              totalBnccAnswered: prev.totalBnccAnswered + finalTel.bnccTotal,
-            }));
-            setScreen('gameover');
-          },
-          onStreetAnnouncement: (name, subtitle) => {
-            setStreetBanner({ name, subtitle });
-            if (streetTimerRef.current) window.clearTimeout(streetTimerRef.current);
-            streetTimerRef.current = window.setTimeout(() => setStreetBanner(null), 3400);
-          },
-          onFloatingFeedback: (text, tone) => {
-            setFloatingToast({ id: Date.now(), text, tone });
-            if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-            toastTimerRef.current = window.setTimeout(() => setFloatingToast(null), 1650);
-          },
-          onWebglError: () => setWebglError(true),
-        },
-      );
-      engine.setSpeedFactor(profileRef.current.speedFactor, false);
-      engineRef.current = engine;
-    } catch {
-      setWebglError(true);
+  const openNextQuestionForCurrentProfile = useCallback(() => {
+    const p = profileRef.current;
+    const q = pickNextBnccQuestion(
+      p.selectedGrade,
+      p.selectedSubject,
+      recentQuestionIdsRef.current,
+    );
+    recentQuestionIdsRef.current = [...recentQuestionIdsRef.current.slice(-10), q.id];
+    setPendingChallengeResult(null);
+    setChallengeDraft(createInitialChallengeDraft());
+    setActiveQuestion(q);
+    setScreen('challenge');
+  }, []);
+
+  const buildEngineCallbacks = useCallback((): EngineCallbacks => {
+    return {
+      onTelemetry: (tel) => setTelemetry(tel),
+      onTriggerBnccChallenge: () => {
+        openNextQuestionForCurrentProfile();
+      },
+      onGameOver: (finalTel) => {
+        soundEngine.playGameOver();
+        commitRunProgressOnce(finalTel);
+        setScreen('gameover');
+      },
+      onStreetAnnouncement: (name, subtitle) => {
+        setStreetBanner({ name, subtitle });
+        if (streetTimerRef.current) window.clearTimeout(streetTimerRef.current);
+        streetTimerRef.current = window.setTimeout(() => setStreetBanner(null), 3400);
+      },
+      onFloatingFeedback: (text, tone) => {
+        setFloatingToast({ id: Date.now(), text, tone });
+        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = window.setTimeout(() => setFloatingToast(null), 1650);
+      },
+      onWebglError: () => {
+        setWebglUnavailable(true);
+        const curScreen = screenRef.current;
+        if (
+          engineKindRef.current === '3d' &&
+          (curScreen === 'playing' || curScreen === 'paused' || curScreen === 'challenge')
+        ) {
+          const snapTel = engineRef.current?.getCurrentTelemetry() ?? telemetryRef.current;
+          engineRef.current?.setMode('paused');
+          setRecoverySnapshot({
+            distance: snapTel.distance,
+            score: snapTel.score,
+            gifts: snapTel.gifts,
+            starsEarned: snapTel.starsEarned,
+            lives: snapTel.lives,
+            maxLives: snapTel.maxLives,
+            shieldCharges: snapTel.shieldCharges,
+            turboCharge: snapTel.turboCharge,
+            combo: snapTel.combo,
+            bnccCorrect: snapTel.bnccCorrect,
+            bnccTotal: snapTel.bnccTotal,
+            bnccStreak: snapTel.bnccStreak,
+            routeLap: snapTel.routeLap,
+            neighborhoodIndex: snapTel.neighborhoodIndex,
+            currentStreet: snapTel.currentStreet,
+          });
+        }
+      },
+    };
+  }, [commitRunProgressOnce, openNextQuestionForCurrentProfile]);
+
+  const ensureEngine = useCallback(
+    (requestedKind: '3d' | '2d'): ISantaRaceEngine | null => {
+      const mountEl = canvasMountRef.current;
+      if (!mountEl) return null;
+
+      if (engineRef.current && engineKindRef.current === requestedKind) {
+        return engineRef.current;
+      }
+
+      if (engineRef.current) {
+        engineRef.current.dispose();
+        engineRef.current = null;
+        engineKindRef.current = null;
+      }
+
+      const callbacks = buildEngineCallbacks();
+      const { customization, upgrades, speedFactor } = profileRef.current;
+
+      if (requestedKind === '3d') {
+        try {
+          const engine3d = new SantaGameEngine(mountEl, customization, upgrades, callbacks);
+          engine3d.setSpeedFactor(speedFactor, false);
+          engineRef.current = engine3d;
+          engineKindRef.current = '3d';
+          return engine3d;
+        } catch {
+          setWebglUnavailable(true);
+          // Gracefully mount 2D engine immediately so the canvas & menu remain alive without WebGL
+          const engine2d = new Santa2DGameEngine(mountEl, customization, upgrades, callbacks);
+          engine2d.setSpeedFactor(speedFactor, false);
+          engineRef.current = engine2d;
+          engineKindRef.current = '2d';
+          return engine2d;
+        }
+      }
+
+      const engine2d = new Santa2DGameEngine(mountEl, customization, upgrades, callbacks);
+      engine2d.setSpeedFactor(speedFactor, false);
+      engineRef.current = engine2d;
+      engineKindRef.current = '2d';
+      return engine2d;
+    },
+    [buildEngineCallbacks],
+  );
+
+  // Mount default engine on boot (3D if WebGL works, seamlessly 2D fallback otherwise)
+  useEffect(() => {
+    const engine = ensureEngine('3d');
+    if (engineKindRef.current === '2d') {
+      setPlayMode('2d');
     }
+    engine?.setMode('menu');
 
     return () => {
       if (streetTimerRef.current) window.clearTimeout(streetTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       engineRef.current?.dispose();
       engineRef.current = null;
+      engineKindRef.current = null;
     };
-  }, []);
+  }, [ensureEngine]);
 
-  // Keyboard controls for racing & pause
+  // Keyboard controls for racing & pause (only active when no modal overlays block gameplay)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (recoverySnapshot || showBnccReport || showRouteMap) return;
+
       if (screenRef.current === 'playing') {
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
           e.preventDefault();
@@ -244,7 +374,14 @@ export default function App() {
           const next = clampSpeedFactor(profileRef.current.speedFactor + 0.1);
           setProfile((prev) => ({ ...prev, speedFactor: next }));
           engineRef.current?.setSpeedFactor(next, true);
-        } else if (e.key === '-' || e.key === '_' || e.key === '[' || e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        } else if (
+          e.key === '-' ||
+          e.key === '_' ||
+          e.key === '[' ||
+          e.key === 'ArrowDown' ||
+          e.key === 's' ||
+          e.key === 'S'
+        ) {
           e.preventDefault();
           const next = clampSpeedFactor(profileRef.current.speedFactor - 0.1);
           setProfile((prev) => ({ ...prev, speedFactor: next }));
@@ -270,7 +407,7 @@ export default function App() {
           setScreen('paused');
         }
       } else if (screenRef.current === 'paused') {
-        if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (e.key === 'p' || e.key === 'P') {
           e.preventDefault();
           engineRef.current?.setMode('playing');
           setScreen('playing');
@@ -280,9 +417,9 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [recoverySnapshot, showBnccReport, showRouteMap]);
 
-  // Swipe gestures on touchscreens
+  // Swipe gestures on touchscreens (works identically in 3D and 2D races)
   const handleTouchStart = (e: React.TouchEvent) => {
     if (screen !== 'playing' || e.touches.length === 0) return;
     touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -301,26 +438,61 @@ export default function App() {
     }
   };
 
-  // Game Flow Handlers
-  const handleStartRace = useCallback(() => {
-    // Enter full-screen smoothly on user gesture when deployed on Vercel
+  // ==================== PLAY MODE LAUNCHERS ====================
+
+  const startRaceWithKind = useCallback(
+    (requestedKind: '3d' | '2d') => {
+      const targetKind = requestedKind === '3d' && webglUnavailable ? '2d' : requestedKind;
+      soundEngine.unlock();
+      soundEngine.playStartRace();
+      requestEnterFullscreen();
+
+      const engine = ensureEngine(targetKind);
+      const actualKind = engineKindRef.current ?? targetKind;
+      runCommittedRef.current = false;
+      setRecoverySnapshot(null);
+      setPlayMode(actualKind);
+      setActiveQuestion(null);
+      setPendingChallengeResult(null);
+      setScreen('playing');
+      engine?.startNewRun();
+    },
+    [ensureEngine, requestEnterFullscreen, webglUnavailable],
+  );
+
+  const handleStart3D = useCallback(() => startRaceWithKind('3d'), [startRaceWithKind]);
+  const handleStart2D = useCallback(() => startRaceWithKind('2d'), [startRaceWithKind]);
+
+  const handleStartQuizOnly = useCallback(() => {
     soundEngine.unlock();
-    soundEngine.playStartRace();
-    requestEnterFullscreen();
-    setActiveQuestion(null);
-    setPendingChallengeResult(null);
-    setScreen('playing');
-    engineRef.current?.startNewRun();
-  }, [requestEnterFullscreen]);
+    setRecoverySnapshot(null);
+    setPlayMode('quiz');
+    setQuizSummary({ answered: 0, correct: 0, starsEarned: 0, bonusPoints: 0 });
+    setQuizStreak(0);
+    engineRef.current?.setMode('menu');
+    openNextQuestionForCurrentProfile();
+  }, [openNextQuestionForCurrentProfile]);
+
+  const handlePlayAgainFromGameOver = useCallback(() => {
+    if (playModeRef.current === '2d' || webglUnavailable) {
+      startRaceWithKind('2d');
+    } else {
+      startRaceWithKind('3d');
+    }
+  }, [startRaceWithKind, webglUnavailable]);
 
   const handleOpenGarage = useCallback(() => {
     soundEngine.unlock();
     soundEngine.playEquip();
+    setRecoverySnapshot(null);
     setScreen('garage');
     engineRef.current?.setMode('garage');
   }, []);
 
   const handleBackToMenu = useCallback(() => {
+    setRecoverySnapshot(null);
+    setActiveQuestion(null);
+    setPendingChallengeResult(null);
     setScreen('menu');
     engineRef.current?.setMode('menu');
   }, []);
@@ -335,8 +507,60 @@ export default function App() {
     }
   }, [screen]);
 
+  // Mid-run 3D Crash Recovery Handlers
+  const handleRecoverTo2D = useCallback(() => {
+    if (!recoverySnapshot) return;
+    const snap = recoverySnapshot;
+    const engine2d = ensureEngine('2d');
+    setPlayMode('2d');
+    setRecoverySnapshot(null);
+    engine2d?.resumeFromSnapshot(snap);
+
+    if (activeQuestion) {
+      // Preserve active challenge (and any selected answer!) seamlessly
+      engine2d?.setMode('challenge');
+      setScreen('challenge');
+    } else {
+      setScreen('playing');
+    }
+  }, [activeQuestion, ensureEngine, recoverySnapshot]);
+
+  const handleRecoverToQuiz = useCallback(() => {
+    if (!recoverySnapshot) return;
+    // Commit already-earned run stars/gifts/score ONCE without duplicating BNCC counts
+    commitRunProgressOnce(recoverySnapshot);
+    setRecoverySnapshot(null);
+    setPlayMode('quiz');
+    setQuizSummary({
+      answered: recoverySnapshot.bnccTotal,
+      correct: recoverySnapshot.bnccCorrect,
+      starsEarned: 0,
+      bonusPoints: 0,
+    });
+    setQuizStreak(recoverySnapshot.bnccStreak);
+
+    if (activeQuestion) {
+      setScreen('challenge');
+    } else {
+      openNextQuestionForCurrentProfile();
+    }
+  }, [activeQuestion, commitRunProgressOnce, openNextQuestionForCurrentProfile, recoverySnapshot]);
+
+  const handleRecoverBackToMenu = useCallback(() => {
+    if (recoverySnapshot) {
+      commitRunProgressOnce(recoverySnapshot);
+    }
+    handleBackToMenu();
+  }, [commitRunProgressOnce, handleBackToMenu, recoverySnapshot]);
+
+  // Grade, Subject, Speed & Audio Handlers
   const handleSelectGrade = (grade: GradeLevel) => {
-    setProfile((prev) => ({ ...prev, selectedGrade: grade }));
+    setProfile((prev) => ({
+      ...prev,
+      selectedGrade: grade,
+      // Suggest Velocidade Suave automatically for 1º and 2º ano
+      speedFactor: grade <= 2 ? 0.65 : prev.speedFactor,
+    }));
   };
 
   const handleSelectSubject = (subject: SubjectFilter) => {
@@ -370,17 +594,22 @@ export default function App() {
     engineRef.current?.setSpeedFactor(clamped, announce);
   }, []);
 
-  // BNCC Challenge Answer & Resume Handlers
-  const handleBnccAnswer = (correct: boolean, speedRatio: number) => {
+  // ==================== SHARED BNCC GRADING ACROSS ALL 3 MODES ====================
+
+  const handleBnccAnswer = (selectedIdx: number, correct: boolean, speedRatio: number) => {
+    const isQuizOnly = playModeRef.current === 'quiz';
     setPendingChallengeResult({ correct, speedRatio });
-    const bnccMult = 1 + (profile.upgrades.bnccBonus - 1) * 0.35;
+
+    const bnccMult = 1 + (profileRef.current.upgrades.bnccBonus - 1) * 0.35;
     let bonusPoints = 0;
     let bonusStars = 10;
 
     if (correct) {
-      const nextCombo = Math.min(8, telemetry.combo + 1);
+      const nextCombo = isQuizOnly ? 1 : Math.min(8, telemetryRef.current.combo + 1);
       const basePts = 300 + Math.round(speedRatio * 200);
-      bonusPoints = Math.round(basePts * bnccMult * (1 + (nextCombo - 1) * 0.15));
+      bonusPoints = isQuizOnly
+        ? 0
+        : Math.round(basePts * bnccMult * (1 + (nextCombo - 1) * 0.15));
       bonusStars = Math.round((45 + Math.round(speedRatio * 25)) * bnccMult);
       soundEngine.playBnccCorrect();
     } else {
@@ -388,6 +617,9 @@ export default function App() {
     }
 
     if (activeQuestion) {
+      const streetLabel = isQuizOnly
+        ? 'Modo Só Desafios · Escola Municipal Educandário'
+        : telemetryRef.current.currentStreet;
       const entry = {
         id: `${activeQuestion.id}-${Date.now()}`,
         grade: activeQuestion.grade,
@@ -396,18 +628,40 @@ export default function App() {
         topic: activeQuestion.topic,
         correct,
         bonusPoints,
-        street: telemetry.currentStreet,
+        street: streetLabel,
+        prompt: activeQuestion.prompt,
+        selectedOption: activeQuestion.options[selectedIdx],
+        correctOption: activeQuestion.options[activeQuestion.correctIndex],
+        explanation: activeQuestion.explanation,
       };
+      // Record every answer ONCE in profile (no double-counting in onGameOver or crash recovery)
       setProfile((prev) => ({
         ...prev,
-        bnccHistory: [...prev.bnccHistory.slice(-39), entry],
+        stars: isQuizOnly ? prev.stars + bonusStars : prev.stars,
+        totalBnccAnswered: prev.totalBnccAnswered + 1,
+        totalBnccCorrect: prev.totalBnccCorrect + (correct ? 1 : 0),
+        bnccHistory: [...prev.bnccHistory.slice(-49), entry],
       }));
+    }
+
+    if (isQuizOnly) {
+      setQuizSummary((prev) => ({
+        answered: prev.answered + 1,
+        correct: prev.correct + (correct ? 1 : 0),
+        starsEarned: prev.starsEarned + bonusStars,
+        bonusPoints: prev.bonusPoints + bonusPoints,
+      }));
+      setQuizStreak((prev) => (correct ? prev + 1 : 0));
     }
 
     return { bonusPoints, bonusStars };
   };
 
   const handleBnccContinue = () => {
+    if (playModeRef.current === 'quiz') {
+      openNextQuestionForCurrentProfile();
+      return;
+    }
     const res = pendingChallengeResult ?? { correct: false, speedRatio: 0 };
     engineRef.current?.resolveBnccChallenge(res.correct, res.speedRatio);
     setActiveQuestion(null);
@@ -415,7 +669,14 @@ export default function App() {
     setScreen('playing');
   };
 
-  // Garage Upgrade & Customization Handlers
+  const handleFinishQuizSession = () => {
+    setActiveQuestion(null);
+    setPendingChallengeResult(null);
+    setScreen('quizSummary');
+  };
+
+  // ==================== GARAGE UPGRADE & CUSTOMIZATION HANDLERS ====================
+
   const handleUpgrade = (key: keyof SleighUpgrades) => {
     const spec = UPGRADE_SPECS.find((u) => u.key === key);
     if (!spec) return;
@@ -509,38 +770,29 @@ export default function App() {
     });
   };
 
+  const activeRaceModeLabel: '3d' | '2d' = playMode === '2d' || webglUnavailable ? '2d' : '3d';
+
   return (
     <main
       className="relative h-screen h-[100dvh] w-screen overflow-hidden bg-[#0b1324]"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Isolated WebGL 3D Canvas Container */}
-      <div ref={canvasMountRef} className="fixed inset-0 h-full w-full" />
+      {/* Isolated 3D WebGL or 2D Canvas Container */}
+      <div ref={canvasMountRef} className="fixed inset-0 h-full w-full" aria-hidden="true" />
 
-      {/* Graceful WebGL Fallback */}
-      {webglError && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1324] p-6 text-center">
-          <div className="max-w-md rounded-2xl border border-white/15 bg-slate-900 p-6">
-            <h2 className="font-display text-xl font-bold text-white">
-              Renderizador 3D indisponível neste dispositivo
-            </h2>
-            <p className="mt-2 text-sm text-slate-300">
-              Ative a aceleração de hardware (WebGL) no navegador e recarregue a página para pilotar o trenó do Papai Noel em Itaúba - MT.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Title Screen Overlay */}
+      {/* Title Screen Overlay (always accessible even when WebGL is unavailable) */}
       {screen === 'menu' && (
         <StartOverlay
           profile={profile}
           isFullscreen={isFullscreen}
+          webglUnavailable={webglUnavailable}
           onSelectGrade={handleSelectGrade}
           onSelectSubject={handleSelectSubject}
           onChangeSpeedFactor={(f) => handleChangeSpeedFactor(f, false)}
-          onStartRace={handleStartRace}
+          onStart3D={handleStart3D}
+          onStart2D={handleStart2D}
+          onStartQuizOnly={handleStartQuizOnly}
           onOpenGarage={handleOpenGarage}
           onOpenBnccReport={() => setShowBnccReport(true)}
           onOpenRouteMap={() => setShowRouteMap(true)}
@@ -550,12 +802,13 @@ export default function App() {
         />
       )}
 
-      {/* Active Racing HUD */}
+      {/* Active Racing HUD (works identically for 3D and 2D races) */}
       {(screen === 'playing' || screen === 'paused') && (
         <GameHud
           telemetry={telemetry}
           grade={profile.selectedGrade}
           speedFactor={profile.speedFactor}
+          activePlayMode={activeRaceModeLabel}
           paused={screen === 'paused'}
           muted={profile.muted}
           musicMuted={profile.musicMuted}
@@ -578,22 +831,45 @@ export default function App() {
         />
       )}
 
-      {/* Interactive BNCC Challenge Modal during the route */}
-      {screen === 'challenge' && activeQuestion && (
+      {/* Interactive BNCC Challenge Modal (shared across 3D, 2D, and Só desafios) */}
+      {screen === 'challenge' && activeQuestion && !recoverySnapshot && (
         <BnccChallengeModal
           question={activeQuestion}
-          currentStreet={telemetry.currentStreet}
-          currentStreak={telemetry.bnccStreak}
+          currentStreet={
+            playMode === 'quiz'
+              ? 'Escola Municipal Educandário · Modo Só Desafios'
+              : telemetry.currentStreet
+          }
+          currentStreak={playMode === 'quiz' ? quizStreak : telemetry.bnccStreak}
+          mode={playMode === 'quiz' ? 'quiz' : 'race'}
+          quizQuestionNumber={quizSummary.answered + (challengeDraft.selectedIdx === null ? 1 : 0)}
+          draft={challengeDraft}
+          onUpdateDraft={setChallengeDraft}
           onAnswer={handleBnccAnswer}
           onContinue={handleBnccContinue}
+          onFinishQuiz={playMode === 'quiz' ? handleFinishQuizSession : undefined}
         />
       )}
 
-      {/* Sleigh Garage & Customization Showcase */}
+      {/* Quiz-Only Completion Summary Modal */}
+      {screen === 'quizSummary' && (
+        <QuizSummaryModal
+          summary={quizSummary}
+          grade={profile.selectedGrade}
+          subject={profile.selectedSubject}
+          focusTrapActive={!showBnccReport && !showRouteMap}
+          onContinueQuiz={openNextQuestionForCurrentProfile}
+          onOpenBnccReport={() => setShowBnccReport(true)}
+          onBackToMenu={handleBackToMenu}
+        />
+      )}
+
+      {/* Sleigh Garage & Customization Showcase (works with or without WebGL) */}
       {screen === 'garage' && (
         <GarageModal
           profile={profile}
           currentSongTitle={currentSongTitle}
+          webglUnavailable={webglUnavailable}
           onUpgrade={handleUpgrade}
           onSelectOrBuyPaint={handleSelectOrBuyPaint}
           onSelectOrBuyRunner={handleSelectOrBuyRunner}
@@ -603,7 +879,7 @@ export default function App() {
           onToggleMusic={handleToggleMusic}
           onToggleMute={handleToggleMute}
           onClose={handleBackToMenu}
-          onStartRace={handleStartRace}
+          onStartRace={webglUnavailable ? handleStart2D : handleStart3D}
         />
       )}
 
@@ -614,10 +890,21 @@ export default function App() {
           bestScore={profile.bestScore}
           isNewRecord={isNewRecord}
           grade={profile.selectedGrade}
-          onPlayAgain={handleStartRace}
+          focusTrapActive={!showBnccReport && !showRouteMap}
+          onPlayAgain={handlePlayAgainFromGameOver}
           onOpenGarage={handleOpenGarage}
           onOpenBnccReport={() => setShowBnccReport(true)}
           onBackToMenu={handleBackToMenu}
+        />
+      )}
+
+      {/* Mid-Run 3D WebGL Recovery Modal */}
+      {recoverySnapshot && (
+        <WebglRecoveryModal
+          snapshot={recoverySnapshot}
+          onContinueIn2D={handleRecoverTo2D}
+          onContinueInQuiz={handleRecoverToQuiz}
+          onBackToMenu={handleRecoverBackToMenu}
         />
       )}
 
@@ -625,11 +912,13 @@ export default function App() {
       {showBnccReport && (
         <BnccReportModal
           history={profile.bnccHistory}
+          bestScore={profile.bestScore}
+          lastRunScore={lastRunScore}
           onClose={() => setShowBnccReport(false)}
         />
       )}
 
-      {/* Real Itaúba - MT Neighborhood Route & Google Maps Grounding Modal */}
+      {/* Real Itaúba - MT Neighborhood Route & Google Maps Modal */}
       {showRouteMap && (
         <RouteMapModal
           currentNeighborhoodIndex={telemetry.neighborhoodIndex}

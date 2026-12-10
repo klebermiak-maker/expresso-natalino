@@ -33,6 +33,7 @@ import {
 interface GarageModalProps {
   profile: PlayerProfile;
   currentSongTitle: string;
+  webglUnavailable: boolean;
   onUpgrade: (key: keyof SleighUpgrades) => void;
   onSelectOrBuyPaint: (id: SleighPaintId) => void;
   onSelectOrBuyRunner: (id: SleighRunnerId) => void;
@@ -50,6 +51,7 @@ type GarageTab = 'upgrades' | 'paint' | 'runner' | 'trail' | 'accessory';
 export function GarageModal({
   profile,
   currentSongTitle,
+  webglUnavailable,
   onUpgrade,
   onSelectOrBuyPaint,
   onSelectOrBuyRunner,
@@ -71,10 +73,20 @@ export function GarageModal({
     { id: 'accessory', label: 'Acessório' },
   ];
 
+  const activePaint =
+    SLEIGH_PAINTS.find((p) => p.id === profile.customization.paint) ?? SLEIGH_PAINTS[0];
+  const activeRunner =
+    SLEIGH_RUNNERS.find((r) => r.id === profile.customization.runner) ?? SLEIGH_RUNNERS[0];
+  const activeTrail =
+    SLEIGH_TRAILS.find((t) => t.id === profile.customization.trail) ?? SLEIGH_TRAILS[0];
+  const activeAccessory =
+    SLEIGH_ACCESSORIES.find((a) => a.id === profile.customization.accessory) ??
+    SLEIGH_ACCESSORIES[0];
+
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-5">
-      {/* Top Bar: Back, Title & Star Balance — keeps center 3D sleigh showcase wide open */}
-      <header className="pointer-events-auto flex items-center justify-between gap-3">
+      {/* Top Bar: Back, Title & Star Balance — keeps center sleigh showcase wide open */}
+      <header className="pointer-events-auto flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -144,22 +156,94 @@ export function GarageModal({
             className="flex h-10 items-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-500 whitespace-nowrap"
           >
             <Play className="h-4 w-4 fill-white" />
-            Correr Agora
+            {webglUnavailable ? 'Correr em 2D' : 'Correr Agora'}
           </button>
         </div>
       </header>
 
-      {/* Bottom Docked Customization Drawer — leaves top 55% clear for live 3D sleigh inspection */}
+      {/* Static Illustrated Sleigh Showcase when WebGL 3D preview is unavailable */}
+      {webglUnavailable && (
+        <div className="pointer-events-auto mx-auto my-2 flex w-full max-w-3xl flex-col items-center gap-3 rounded-2xl border border-white/15 bg-[#0b1426]/92 p-4 shadow-xl sm:flex-row sm:justify-between sm:px-6">
+          <div className="flex items-center gap-4">
+            <svg
+              viewBox="0 0 220 110"
+              className="h-24 w-48 shrink-0"
+              role="img"
+              aria-label={`Prévia ilustrativa do trenó com pintura ${activePaint.name}, patins ${activeRunner.name}, rastro ${activeTrail.name} e acessório ${activeAccessory.name}`}
+            >
+              {/* Magic Trail */}
+              <circle cx="24" cy="72" r="6" fill={activeTrail.colorHex} opacity="0.7" />
+              <circle cx="42" cy="78" r="4.5" fill={activeTrail.colorHex} opacity="0.85" />
+              <circle cx="58" cy="74" r="3.5" fill={activeTrail.colorHex} />
+              {/* Sleigh Runners */}
+              <path
+                d="M 62 92 L 176 92 Q 194 92 198 76"
+                fill="none"
+                stroke={activeRunner.colorHex}
+                strokeWidth="6"
+                strokeLinecap="round"
+              />
+              <line x1="92" y1="78" x2="92" y2="92" stroke={activeRunner.colorHex} strokeWidth="4" />
+              <line x1="152" y1="78" x2="152" y2="92" stroke={activeRunner.colorHex} strokeWidth="4" />
+              {/* Sleigh Hull */}
+              <path
+                d="M 68 42 Q 66 78 92 78 L 164 78 Q 182 78 182 54 L 148 54 Q 134 46 116 42 Z"
+                fill={activePaint.primaryHex}
+                stroke={activePaint.accentHex}
+                strokeWidth="4"
+              />
+              {/* Accent Trim */}
+              <path
+                d="M 80 64 L 170 64"
+                stroke={activePaint.accentHex}
+                strokeWidth="3.5"
+                strokeLinecap="round"
+              />
+              {/* Santa & Hat */}
+              <circle cx="116" cy="36" r="11" fill="#fde68a" />
+              <path d="M 104 32 Q 116 14 130 30 Z" fill="#dc2626" />
+              <circle cx="132" cy="28" r="4" fill="#ffffff" />
+              {/* Gift Sack */}
+              <ellipse cx="88" cy="48" rx="14" ry="11" fill="#16a34a" stroke="#facc15" strokeWidth="2" />
+            </svg>
+
+            <div className="space-y-1 text-xs text-slate-300">
+              <div className="font-display text-sm font-bold text-white">
+                Prévia do Trenó (Modo sem WebGL)
+              </div>
+              <div>
+                Pintura: <strong className="text-amber-300">{activePaint.name}</strong> · Patins:{' '}
+                <strong className="text-sky-300">{activeRunner.name}</strong>
+              </div>
+              <div>
+                Rastro: <strong className="text-emerald-300">{activeTrail.name}</strong> · Acessório:{' '}
+                <strong className="text-white">{activeAccessory.name}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-300">
+            <span>Velocidade: Nv {profile.upgrades.speed}</span>
+            <span>Ímã: Nv {profile.upgrades.magnet}</span>
+            <span>Escudo: Nv {profile.upgrades.shield}</span>
+            <span>Bônus BNCC: Nv {profile.upgrades.bnccBonus}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Docked Customization Drawer — leaves top area clear for sleigh inspection */}
       <section className="pointer-events-auto mx-auto w-full max-w-5xl rounded-2xl border border-white/15 bg-[#0b1426]/94 p-4 shadow-2xl">
         {/* Tabs */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Categorias da oficina">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors whitespace-nowrap sm:text-sm ${
                     active

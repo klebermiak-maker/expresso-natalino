@@ -1,5 +1,7 @@
 import { BookCheck, Gift, Home, RotateCcw, Star, Trophy, Wrench } from 'lucide-react';
+import { useRef } from 'react';
 import { GRADE_LABELS } from '../data/sleighConfig';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { GradeLevel, RunTelemetry } from '../types/game';
 
 interface GameOverModalProps {
@@ -7,6 +9,7 @@ interface GameOverModalProps {
   bestScore: number;
   isNewRecord: boolean;
   grade: GradeLevel;
+  focusTrapActive?: boolean;
   onPlayAgain: () => void;
   onOpenGarage: () => void;
   onOpenBnccReport: () => void;
@@ -18,18 +21,29 @@ export function GameOverModal({
   bestScore,
   isNewRecord,
   grade,
+  focusTrapActive = true,
   onPlayAgain,
   onOpenGarage,
   onOpenBnccReport,
   onBackToMenu,
 }: GameOverModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(dialogRef, { active: focusTrapActive });
+
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060b17]/78 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0c162b] p-6 shadow-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="gameover-title"
+        className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0c162b] p-6 shadow-2xl"
+      >
         <div className="text-xs font-semibold text-amber-300">
           {isNewRecord ? 'Novo Recorde em Itaúba - MT!' : 'Fim da Entrega Natalina'}
         </div>
-        <h2 className="mt-1 font-display text-2xl font-extrabold text-white sm:text-3xl">
+        <h2 id="gameover-title" className="mt-1 font-display text-2xl font-extrabold text-white sm:text-3xl">
           Excelente Viagem, Papai Noel!
         </h2>
         <p className="mt-1 text-sm text-slate-300">

@@ -58,11 +58,12 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
     return;
   }
 
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     sendJson(res, 503, {
-      error:
-        'Configure a variável de ambiente GEMINI_API_KEY nas configurações do projeto no Vercel para ativar a consulta interativa do Google Maps.',
+      error: 'Consulta interativa indisponível no momento.',
+      ...(isProd ? {} : { details: 'GEMINI_API_KEY não configurada no servidor.' }),
     });
     return;
   }
@@ -91,7 +92,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
     ].join(' ');
 
     const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
+      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
       contents: prompt,
       config: {
         tools: [{ googleMaps: {} }],
@@ -149,9 +150,12 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       coordinates: ITAUBA_COORDS,
     });
   } catch (err: unknown) {
-    const message =
+    const technicalMessage =
       err instanceof Error ? err.message : 'Erro ao consultar dados do Google Maps.';
     console.error('[api/itauba-route] Error:', err);
-    sendJson(res, 502, { error: message });
+    sendJson(res, 502, {
+      error: 'Consulta interativa indisponível no momento.',
+      ...(isProd ? {} : { details: technicalMessage }),
+    });
   }
 }

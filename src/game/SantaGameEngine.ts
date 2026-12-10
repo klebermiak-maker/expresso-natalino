@@ -27,6 +27,8 @@ import {
   buildStreetLamp,
   SleighRig,
 } from './models';
+import { EngineCallbacks, ISantaRaceEngine, RunRecoverySnapshot } from './raceEngine';
+import { SnowWindSystem } from './snowWindSystem';
 import { soundEngine } from './sound';
 import { createTexturePack, ProceduralTexturePack } from './textures';
 
@@ -79,15 +81,6 @@ interface StreetChunk {
   z: number;
 }
 
-export interface EngineCallbacks {
-  onTelemetry: (telemetry: RunTelemetry) => void;
-  onTriggerBnccChallenge: () => void;
-  onGameOver: (finalTelemetry: RunTelemetry) => void;
-  onStreetAnnouncement: (streetName: string, subtitle: string) => void;
-  onFloatingFeedback: (text: string, tone: 'gold' | 'cyan' | 'rose') => void;
-  onWebglError?: () => void;
-}
-
 // Reusable scratch vectors (zero per-frame GC)
 const _camTarget = new THREE.Vector3();
 const _camLook = new THREE.Vector3();
@@ -107,7 +100,7 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
-export class SantaGameEngine {
+export class SantaGameEngine implements ISantaRaceEngine {
   private container: HTMLElement;
   private callbacks: EngineCallbacks;
   private isSoftwareGl: boolean;
@@ -122,8 +115,9 @@ export class SantaGameEngine {
   private chunks: StreetChunk[] = [];
   private arches: THREE.Group[] = [];
   private schoolLandmark: THREE.Group | null = null;
-  private snowPoints: THREE.Points;
-  private snowPositions: Float32Array;
+  private snowWindSystem: SnowWindSystem;
+  private currentWindX = 0;
+  private currentGustStrength = 0;
   private trailPoints: THREE.Points;
   private trailPositions: Float32Array;
   private trailMaterial: THREE.PointsMaterial;
@@ -258,11 +252,11 @@ export class SantaGameEngine {
     this.sleigh = buildSantaSleigh(this.customization, this.upgrades, this.textures.contactShadowMap);
     this.scene.add(this.sleigh.root);
 
-    // Falling Snow Particles
-    const { points: snowPts, positions: snowPos } = this.createSnowSystem();
-    this.snowPoints = snowPts;
-    this.snowPositions = snowPos;
-    this.scene.add(this.snowPoints);
+    // Dynamic Wind-Gust 3D Snow System (crystalline snowflakes + track snow-drift streaks)
+    this.snowWindSystem = new SnowWindSystem((strength) => {
+      soundEngine.playWindGust(strength);
+    });
+    this.scene.add(this.snowWindSystem.group);
 
     // Sleigh Magic Trail Particles
     const { points: trailPts, positions: trailPos, material: trailMat } = this.createTrailSystem();
@@ -447,29 +441,6 @@ export class SantaGameEngine {
     }
   }
 
-  private createSnowSystem(): { points: THREE.Points; positions: Float32Array } {
-    const count = 580;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 56;
-      positions[i * 3 + 1] = Math.random() * 24;
-      positions[i * 3 + 2] = 18 - Math.random() * 115;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({
-      color: 0xffffff,
-      size: 0.34,
-      map: this.textures.sparkleMap,
-      transparent: true,
-      opacity: 0.82,
-      depthWrite: false,
-    });
-    const points = new THREE.Points(geo, mat);
-    points.frustumCulled = false;
-    return { points, positions };
-  }
-
   private createTrailSystem(): {
     points: THREE.Points;
     positions: Float32Array;
@@ -641,6 +612,52 @@ export class SantaGameEngine {
     this.callbacks.onStreetAnnouncement(initialRoute.stop.name, initialRoute.stop.subtitle);
 
     this.sleigh.shieldMesh.visible = this.shieldCharges > 0;
+    this.snowWindSystem.resetForNewRun();
+    this.emitTelemetry();
+  }
+
+  public resumeFromSnapshot(snapshot: RunRecoverySnapshot): void {
+    this.clearRunEntities();
+    this.mode = 'playing';
+
+    this.laneIndex = 1;
+    this.sleighX = 0;
+    this.sleighY = 0;
+    this.sleighVelY = 0;
+    this.isGrounded = true;
+    this.sleighRoll = 0;
+    this.sleighPitch = 0;
+
+    this.distance = snapshot.distance;
+    this.score = snapshot.score;
+    this.giftsCollected = snapshot.gifts;
+    this.giftStreak = 0;
+    this.giftStreakTimer = 0;
+    this.starsEarned = snapshot.starsEarned;
+    this.maxLives = snapshot.maxLives;
+    this.lives = Math.max(1, snapshot.lives);
+    this.shieldCharges = snapshot.shieldCharges;
+    this.invulnTimer = 2.0;
+    this.turboCharge = snapshot.turboCharge;
+    this.turboTimer = 0;
+    this.timeSlowTimer = 0;
+    this.timeScale = 1.0;
+    this.combo = snapshot.combo;
+    this.bnccCorrect = snapshot.bnccCorrect;
+    this.bnccTotal = snapshot.bnccTotal;
+    this.bnccStreak = snapshot.bnccStreak;
+    this.lastStreetName = snapshot.currentStreet;
+    this.neighborhoodIndex = snapshot.neighborhoodIndex;
+    this.routeLap = snapshot.routeLap;
+    this.cameraShake = 0;
+
+    this.nextObstacleDist = this.distance + 40;
+    this.nextGiftDist = this.distance + 18;
+    this.nextClockDist = this.distance + 70;
+    this.nextPortalDist = this.distance + 60;
+
+    this.sleigh.shieldMesh.visible = this.shieldCharges > 0;
+    this.snowWindSystem.resetForNewRun();
     this.emitTelemetry();
   }
 
@@ -775,6 +792,7 @@ export class SantaGameEngine {
     window.removeEventListener('resize', this.handleResize);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.clearRunEntities();
+    this.snowWindSystem.dispose();
     this.textures.dispose();
     this.envRT?.dispose();
     this.scene.traverse((obj) => {
@@ -968,22 +986,24 @@ export class SantaGameEngine {
     }
 
     const speed = this.getForwardSpeed();
-    const snowDt = dt * (this.mode === 'playing' ? this.timeScale : 1);
 
-    // Update falling snow (gently slows during Golden Clock time-dilation)
-    for (let i = 0; i < this.snowPositions.length; i += 3) {
-      this.snowPositions[i] += Math.sin(this.elapsed * 1.2 + i) * snowDt * 0.9;
-      this.snowPositions[i + 1] -= snowDt * (3.2 + (i % 5) * 0.35);
-      this.snowPositions[i + 2] += dt * (speed * 0.55 + 3.5 * this.timeScale);
-      if (this.snowPositions[i + 1] < 0) {
-        this.snowPositions[i + 1] = 22 + Math.random() * 4;
-      }
-      if (this.snowPositions[i + 2] > 22) {
-        this.snowPositions[i + 2] = -95 - Math.random() * 20;
-        this.snowPositions[i] = (Math.random() - 0.5) * 56;
-      }
-    }
-    this.snowPoints.geometry.attributes.position.needsUpdate = true;
+    // Update dynamic 3D snow particles + wind-gust track streaks
+    const windState = this.snowWindSystem.update({
+      dt,
+      elapsed: this.elapsed,
+      speed,
+      timeScale: this.timeScale,
+      isPlaying: this.mode === 'playing',
+      turboActive: this.turboTimer > 0,
+      sleighX: this.sleighX,
+      fogColor:
+        this.scene.background instanceof THREE.Color
+          ? this.scene.background
+          : SKY_NORMAL_COLOR,
+      pixelRatio: this.renderer.getPixelRatio(),
+    });
+    this.currentWindX = windState.windX;
+    this.currentGustStrength = windState.gustStrength;
 
     // Recycle road, Itaúba street chunks & arches when moving
     if (speed > 0) {
@@ -1127,7 +1147,7 @@ export class SantaGameEngine {
       this.sleigh.root.position.set(this.sleighX, this.sleighY, 0);
       this.sleigh.root.rotation.set(this.sleighPitch, 0, this.sleighRoll);
 
-      // Spawn trail sparkles behind runners
+      // Spawn trail sparkles behind runners (swept slightly by live crosswind gusts)
       for (let k = 0; k < 2; k++) {
         const idx = (this.trailCursor % (this.trailPositions.length / 3)) * 3;
         this.trailCursor++;
@@ -1135,7 +1155,9 @@ export class SantaGameEngine {
         this.trailPositions[idx + 1] = this.sleighY + 0.16 + Math.random() * 0.2;
         this.trailPositions[idx + 2] = 1.45 + Math.random() * 0.4;
       }
+      const trailWindDrift = this.currentWindX * 0.16 * dt;
       for (let i = 0; i < this.trailPositions.length; i += 3) {
+        this.trailPositions[i] += trailWindDrift;
         this.trailPositions[i + 2] += speed * dt * 0.85;
         this.trailPositions[i + 1] += dt * 0.35;
       }
@@ -1350,8 +1372,14 @@ export class SantaGameEngine {
       shakeY = (Math.random() - 0.5) * this.cameraShake * 0.6;
     }
 
+    // Subtle organic camera micro-sway during strong snow gusts
+    const gustSwayX =
+      this.mode === 'playing'
+        ? Math.sin(this.elapsed * 3.8) * this.currentGustStrength * 0.16
+        : 0;
+
     _camTarget.set(
-      this.sleighX * 0.62 + shakeX,
+      this.sleighX * 0.62 + shakeX + gustSwayX,
       5.15 + this.sleighY * 0.35 + shakeY,
       8.8 + (this.turboTimer > 0 ? 0.85 : 0),
     );

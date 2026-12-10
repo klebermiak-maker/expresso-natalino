@@ -50,6 +50,14 @@ async function startServer() {
           ? req.body.focusArea.trim().slice(0, 120)
           : 'todos os bairros de Itaúba - Mato Grosso';
 
+      if (!process.env.GEMINI_API_KEY) {
+        res.status(503).json({
+          error: 'Consulta interativa indisponível no momento.',
+          ...(IS_PROD ? {} : { details: 'GEMINI_API_KEY não configurada no servidor.' }),
+        });
+        return;
+      }
+
       const ai = getGeminiClient();
       const prompt = [
         'Descreva em português, de forma clara e objetiva para estudantes do Ensino Fundamental,',
@@ -59,7 +67,7 @@ async function startServer() {
       ].join(' ');
 
       const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-2.5-flash',
         contents: prompt,
         config: {
           tools: [{ googleMaps: {} }],
@@ -117,10 +125,13 @@ async function startServer() {
         coordinates: ITAUBA_COORDS,
       });
     } catch (err: unknown) {
-      const message =
+      const technicalMessage =
         err instanceof Error ? err.message : 'Erro ao consultar dados do Google Maps.';
       console.error('[api/itauba-route] Error:', err);
-      res.status(502).json({ error: message });
+      res.status(502).json({
+        error: 'Consulta interativa indisponível no momento.',
+        ...(IS_PROD ? {} : { details: technicalMessage }),
+      });
     }
   });
 

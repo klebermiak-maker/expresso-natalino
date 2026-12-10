@@ -4,11 +4,13 @@ import {
   Loader2,
   MapPin,
   Navigation,
+  Route,
   School,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ITAUBA_STREETS } from '../data/sleighConfig';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 
 interface MapsPlaceLink {
   title: string;
@@ -27,18 +29,53 @@ interface RouteMapModalProps {
   onClose: () => void;
 }
 
+const SCHOOL_QUERY =
+  'Escola Municipal Educandário Nossa Senhora Aparecida, Rua Madre Bárbara Maix, Itaúba - MT';
+
+function buildStopMapsUrl(order: number, name: string): string {
+  const query = order === 1 ? SCHOOL_QUERY : `${name}, Itaúba - MT`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+function buildFullItineraryUrl(): string {
+  const waypoints = ITAUBA_STREETS.slice(1, -1)
+    .map((s) => `${s.name}, Itaúba - MT`)
+    .join('|');
+  const destination = `${ITAUBA_STREETS[ITAUBA_STREETS.length - 1].name}, Itaúba - MT`;
+  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
+    SCHOOL_QUERY,
+  )}&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints)}`;
+}
+
 export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMapModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(dialogRef, { active: true, onEscape: onClose });
+
   const [selectedStopName, setSelectedStopName] = useState<string>(
     'todos os bairros de Itaúba - Mato Grosso',
   );
+  const [selectedFallbackUrl, setSelectedFallbackUrl] = useState<string>(() =>
+    buildFullItineraryUrl(),
+  );
+  const [showVerifiedItinerary, setShowVerifiedItinerary] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [friendlyError, setFriendlyError] = useState<string | null>(null);
+  const [devErrorDetail, setDevErrorDetail] = useState<string | null>(null);
   const [groundedData, setGroundedData] = useState<GroundedRouteResponse | null>(null);
 
-  const fetchGroundedRoute = async (focusArea: string) => {
+  const isDev = import.meta.env.DEV;
+  const fullItineraryUrl = buildFullItineraryUrl();
+
+  const fetchGroundedRoute = async (focusArea: string, fallbackUrl: string, openItinerary = false) => {
     setSelectedStopName(focusArea);
+    setSelectedFallbackUrl(fallbackUrl);
+    if (openItinerary) {
+      setShowVerifiedItinerary(true);
+    }
     setLoading(true);
-    setError(null);
+    setFriendlyError(null);
+    setDevErrorDetail(null);
+
     try {
       const res = await fetch('/api/itauba-route', {
         method: 'POST',
@@ -50,10 +87,10 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
       try {
         data = JSON.parse(rawText) as Partial<GroundedRouteResponse> & { error?: string };
       } catch {
-        throw new Error('Serviço de mapas indisponível no momento. Verifique a variável GEMINI_API_KEY no servidor.');
+        throw new Error(`HTTP ${res.status}: resposta inválida do servidor de rota.`);
       }
       if (!res.ok) {
-        throw new Error(data.error || 'Não foi possível consultar o Google Maps agora.');
+        throw new Error(data.error || `HTTP ${res.status} ao consultar /api/itauba-route`);
       }
       setGroundedData({
         summary: data.summary || '',
@@ -61,7 +98,15 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
         coordinates: data.coordinates || { latitude: -11.0616, longitude: -55.2768 },
       });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Falha na conexão com o serviço de mapas.');
+      setGroundedData(null);
+      setFriendlyError(
+        'A consulta interativa está indisponível no momento. Você ainda pode consultar o itinerário abaixo ou abrir diretamente no Google Maps.',
+      );
+      if (isDev) {
+        setDevErrorDetail(
+          err instanceof Error ? err.message : 'Falha na conexão com /api/itauba-route.',
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -70,10 +115,12 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#060b17]/82 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="route-map-title"
-        className="flex max-h-[86vh] w-full max-w-3xl flex-col rounded-2xl border border-white/15 bg-[#0c162b] p-5 shadow-2xl sm:p-6"
+        className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-white/15 bg-[#0c162b] p-5 shadow-2xl sm:p-6"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
@@ -85,14 +132,14 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
               Trajeto Real em Itaúba - Mato Grosso
             </h2>
             <p className="mt-0.5 text-xs text-slate-300">
-              Saída da Escola Municipal Educandário (Rua Madre Bárbara Maix) passando por todos os bairros
+              Saída da Escola Municipal Educandário Nossa Senhora Aparecida (Rua Madre Bárbara Maix) passando pelas 7 etapas da cidade
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar mapa da rota"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -102,34 +149,56 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
         <div className="mt-4 flex-1 space-y-5 overflow-y-auto pr-1">
           {/* 7 Real Neighborhood Stops */}
           <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wide text-amber-300">
                 Ordem dos Bairros na Corrida (7 Etapas)
               </h3>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => fetchGroundedRoute('todos os bairros de Itaúba - Mato Grosso')}
-                className="flex h-9 items-center gap-2 rounded-lg bg-sky-500 px-3.5 text-xs font-bold text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-60"
-              >
-                {loading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Navigation className="h-3.5 w-3.5" />
-                )}
-                Consultar Rota Completa no Google Maps
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowVerifiedItinerary(true);
+                    void fetchGroundedRoute(
+                      'todos os bairros de Itaúba - Mato Grosso',
+                      fullItineraryUrl,
+                      true,
+                    );
+                  }}
+                  aria-label="Consultar Rota Completa pelos 7 pontos de Itaúba"
+                  className="flex h-9 items-center gap-2 rounded-lg bg-sky-500 px-3.5 text-xs font-bold text-slate-950 transition-colors hover:bg-sky-400"
+                >
+                  {loading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Navigation className="h-3.5 w-3.5" />
+                  )}
+                  Consultar Rota Completa
+                </button>
+                <a
+                  href={fullItineraryUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir rota completa de Itaúba no Google Maps"
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-sky-400/40 bg-slate-900 px-3 text-xs font-semibold text-sky-200 hover:bg-slate-800"
+                >
+                  Abrir rota no Google Maps
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {ITAUBA_STREETS.map((stop) => {
                 const isStart = stop.order === 1;
                 const isCurrent = stop.order === currentNeighborhoodIndex;
-                const directMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  isStart
-                    ? 'Escola Municipal Educandário Nossa Senhora Aparecida, Rua Madre Bárbara Maix, Itaúba - MT'
-                    : `${stop.name}, Itaúba - MT`,
-                )}`;
+                const directMapsUrl = buildStopMapsUrl(stop.order, stop.name);
+                const detailsBtnLabel = isStart
+                  ? 'Consultar detalhes da escola'
+                  : `Consultar detalhes de ${stop.name}`;
+                const mapsLinkLabel = isStart
+                  ? 'Abrir Escola Municipal Educandário no Google Maps'
+                  : `Abrir ${stop.name} no Google Maps`;
+
                 return (
                   <div
                     key={stop.id}
@@ -140,6 +209,7 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                     }`}
                   >
                     <div
+                      aria-hidden="true"
                       className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono-num text-xs font-bold ${
                         isStart
                           ? 'bg-red-600 text-white'
@@ -151,12 +221,15 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                       {isStart ? <School className="h-4 w-4" /> : stop.order}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-display text-sm font-bold text-white">
-                          {stop.name}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="font-display text-sm font-bold text-white">
+                          {stop.order}. {stop.name}
                         </span>
-                        <span className="font-mono-num text-[11px] text-slate-400">
-                          {stop.startMeters}m
+                        <span
+                          className="font-mono-num text-[11px] text-slate-400"
+                          title="Marco usado apenas na corrida do jogo"
+                        >
+                          Distância no jogo: {stop.startMeters}m
                         </span>
                       </div>
                       <div className="text-xs text-sky-300">{stop.subtitle}</div>
@@ -167,7 +240,13 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                         <button
                           type="button"
                           disabled={loading}
-                          onClick={() => fetchGroundedRoute(`${stop.name}, Itaúba - MT`)}
+                          aria-label={detailsBtnLabel}
+                          onClick={() =>
+                            void fetchGroundedRoute(
+                              isStart ? SCHOOL_QUERY : `${stop.name}, Itaúba - MT`,
+                              directMapsUrl,
+                            )
+                          }
                           className="text-amber-300 hover:underline disabled:opacity-50"
                         >
                           Consultar detalhes
@@ -176,9 +255,10 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                           href={directMapsUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          aria-label={mapsLinkLabel}
                           className="inline-flex items-center gap-1 text-sky-300 hover:underline"
                         >
-                          Abrir no Maps
+                          Abrir no Google Maps
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </div>
@@ -189,12 +269,75 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
             </div>
           </div>
 
-          {/* Grounded Google Maps Response Panel */}
+          {/* Verified Local Itinerary Panel (always works even offline / without GEMINI_API_KEY) */}
+          {showVerifiedItinerary && (
+            <div className="rounded-xl border border-amber-400/35 bg-slate-900/90 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
+                  <Route className="h-4 w-4" />
+                  Itinerário Completo Verificado · 7 Etapas em Itaúba - MT
+                </div>
+                <a
+                  href={fullItineraryUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir itinerário completo no Google Maps"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400"
+                >
+                  Abrir no Google Maps
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-300">
+                Sequência oficial da entrega natalina a partir da Escola Municipal Educandário Nossa Senhora Aparecida. As distâncias em metros abaixo representam a{' '}
+                <strong className="text-white">distância do jogo</strong> na pista da corrida.
+              </p>
+              <ol className="mt-3 space-y-1.5 text-xs text-slate-200">
+                {ITAUBA_STREETS.map((stop) => {
+                  const url = buildStopMapsUrl(stop.order, stop.name);
+                  return (
+                    <li
+                      key={stop.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2"
+                    >
+                      <div>
+                        <span className="font-semibold text-white">
+                          Etapa {stop.order}: {stop.name}
+                        </span>{' '}
+                        <span className="text-slate-400">({stop.subtitle})</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono-num text-[11px] text-amber-300">
+                          Distância no jogo: {stop.startMeters}m
+                        </span>
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={
+                            stop.order === 1
+                              ? 'Abrir Escola Municipal Educandário no Google Maps'
+                              : `Abrir ${stop.name} no Google Maps`
+                          }
+                          className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:underline"
+                        >
+                          Maps
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+
+          {/* Interactive Lookup Response Panel */}
           <div className="rounded-xl border border-white/15 bg-slate-950/75 p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold text-white">
                 <MapPin className="h-4 w-4 text-sky-400" />
-                Dados Reais via Google Maps · Itaúba - MT
+                Informações do Trajeto · Itaúba - MT
               </div>
               <span className="font-mono-num text-[11px] text-slate-400">
                 11.0616° S, 55.2768° W
@@ -202,27 +345,50 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
             </div>
 
             {loading && (
-              <div className="mt-4 flex items-center gap-2.5 text-sm text-sky-200">
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-4 flex items-center gap-2.5 text-sm text-sky-200"
+              >
                 <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-                Consultando trajeto real para {selectedStopName} no Google Maps...
+                Consultando informações para {selectedStopName}...
               </div>
             )}
 
-            {error && !loading && (
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-400/35 bg-rose-950/50 p-3 text-xs text-rose-200">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-                <div>
-                  <strong className="font-semibold">Não foi possível carregar o Google Maps:</strong>{' '}
-                  {error}
+            {friendlyError && !loading && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-3 space-y-2.5 rounded-lg border border-amber-400/35 bg-amber-950/40 p-3.5 text-xs text-amber-100"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <p className="leading-relaxed">{friendlyError}</p>
                 </div>
+                <div className="flex flex-wrap items-center gap-2 pl-6">
+                  <a
+                    href={selectedFallbackUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400"
+                  >
+                    Abrir no Google Maps
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+                {isDev && devErrorDetail && (
+                  <p className="pl-6 font-mono text-[11px] text-amber-200/80">
+                    [Desenvolvimento] {devErrorDetail}
+                  </p>
+                )}
               </div>
             )}
 
-            {!loading && !error && !groundedData && (
+            {!loading && !friendlyError && !groundedData && (
               <p className="mt-2.5 text-xs leading-relaxed text-slate-400">
-                Clique em qualquer bairro acima ou em{' '}
-                <strong className="text-slate-200">Consultar Rota Completa no Google Maps</strong>{' '}
-                para obter informações reais atualizadas de ruas, referências e links diretos no Google Maps saindo da Escola Municipal Educandário.
+                Clique em <strong className="text-slate-200">Consultar detalhes</strong> em qualquer etapa acima, abra diretamente no{' '}
+                <strong className="text-slate-200">Google Maps</strong>, ou use{' '}
+                <strong className="text-slate-200">Consultar Rota Completa</strong> para ver o itinerário completo saindo da Escola Municipal Educandário.
               </p>
             )}
 

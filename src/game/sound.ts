@@ -989,6 +989,14 @@ class ProceduralSoundEngine {
     this.playTone(392, 0.14, 'sine', 0.09, 0, 587.33);
     this.playTone(587.33, 0.18, 'triangle', 0.09, 0.07, 783.99);
   }
+
+  public playWindGust(strength = 0.8): void {
+    if (this.muted) return;
+    const clamped = Math.max(0.3, Math.min(1, strength));
+    // Soft winter crosswind swell that complements the Christmas soundtrack
+    this.playFilteredNoise(0.95, 'bandpass', 260, 740, 0.042 * clamped, 0, 2.6);
+    this.playFilteredNoise(0.75, 'bandpass', 620, 310, 0.032 * clamped, 0.28, 3.0);
+  }
 }
 
 export const soundEngine = new ProceduralSoundEngine();

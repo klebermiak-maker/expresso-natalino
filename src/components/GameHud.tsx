@@ -22,19 +22,21 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   getSpeedLabel,
   GRADE_LABELS,
   MAX_SPEED_FACTOR,
   MIN_SPEED_FACTOR,
 } from '../data/sleighConfig';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import { GradeLevel, RunTelemetry } from '../types/game';
 
 interface GameHudProps {
   telemetry: RunTelemetry;
   grade: GradeLevel;
   speedFactor: number;
+  activePlayMode: '3d' | '2d';
   paused: boolean;
   muted: boolean;
   musicMuted: boolean;
@@ -60,6 +62,7 @@ export function GameHud({
   telemetry,
   grade,
   speedFactor,
+  activePlayMode,
   paused,
   muted,
   musicMuted,
@@ -81,6 +84,8 @@ export function GameHud({
   onToggleFullscreen,
 }: GameHudProps) {
   const [controlsCollapsed, setControlsCollapsed] = useState(false);
+  const pauseDialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(pauseDialogRef, { active: paused, onEscape: onTogglePause });
   const speedPercent = Math.round(speedFactor * 100);
   const speedModeLabel = getSpeedLabel(speedFactor);
   const slowMoActive = telemetry.timeSlowRemaining > 0;
@@ -124,7 +129,7 @@ export function GameHud({
 
           <div className="hidden sm:block">
             <div className="text-[11px] font-medium text-slate-400">
-              {GRADE_LABELS[grade].title} · Etapa {telemetry.neighborhoodIndex}/{telemetry.totalNeighborhoods} · Volta {telemetry.routeLap} · {telemetry.distance}m
+              {activePlayMode === '2d' ? 'Corrida 2D' : 'Corrida 3D'} · {GRADE_LABELS[grade].title} · Etapa {telemetry.neighborhoodIndex}/{telemetry.totalNeighborhoods} · Volta {telemetry.routeLap} · {telemetry.distance}m
             </div>
             <div className="text-sm font-semibold text-sky-200">{telemetry.currentStreet}</div>
           </div>
@@ -286,10 +291,19 @@ export function GameHud({
           </div>
         )}
 
-        {/* Pause Modal */}
+        {/* Pause Modal with keyboard focus trap & Escape to resume */}
         {paused && (
-          <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-white/15 bg-[#0b1426]/95 p-6 text-center shadow-2xl">
-            <h2 className="font-display text-2xl font-bold text-white">Corrida Pausada</h2>
+          <div
+            ref={pauseDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pause-modal-title"
+            className="pointer-events-auto w-full max-w-sm rounded-2xl border border-white/15 bg-[#0b1426]/95 p-6 text-center shadow-2xl"
+          >
+            <h2 id="pause-modal-title" className="font-display text-2xl font-bold text-white">
+              Corrida Pausada
+            </h2>
             <p className="mt-1 text-sm text-slate-300">
               {telemetry.currentStreet} · {telemetry.distance}m percorridos
             </p>
