@@ -10,6 +10,7 @@ import { GameOverModal } from './components/GameOverModal';
 import { GarageModal } from './components/GarageModal';
 import { QuizSummaryModal } from './components/QuizSummaryModal';
 import { RouteMapModal } from './components/RouteMapModal';
+import { SettingsModal } from './components/SettingsModal';
 import { StartOverlay } from './components/StartOverlay';
 import { WebglRecoveryModal } from './components/WebglRecoveryModal';
 import { pickNextBnccQuestion } from './data/bnccQuestions';
@@ -46,6 +47,7 @@ import {
   SleighTrailId,
   SleighUpgrades,
   SubjectFilter,
+  ThemeMode,
 } from './types/game';
 
 const INITIAL_TELEMETRY: RunTelemetry = {
@@ -128,6 +130,7 @@ export default function App() {
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [showBnccReport, setShowBnccReport] = useState(false);
   const [showRouteMap, setShowRouteMap] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [recoverySnapshot, setRecoverySnapshot] = useState<RunRecoverySnapshot | null>(null);
@@ -151,6 +154,17 @@ export default function App() {
     engineRef.current?.updateSleighConfig(profile.customization, profile.upgrades);
     engineRef.current?.setSpeedFactor(profile.speedFactor, false);
   }, [profile]);
+
+  // Sync root document dark/light class and browser theme-color for night/day visibility
+  useEffect(() => {
+    const isDark = profile.theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#0b1324' : '#f1f5f9');
+    }
+  }, [profile.theme]);
 
   // Switch synthesized Christmas music track smoothly based on active screen
   useEffect(() => {
@@ -354,7 +368,7 @@ export default function App() {
   // Keyboard controls for racing & pause (only active when no modal overlays block gameplay)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (recoverySnapshot || showBnccReport || showRouteMap) return;
+      if (recoverySnapshot || showBnccReport || showRouteMap || showSettings) return;
 
       if (screenRef.current === 'playing') {
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
@@ -417,7 +431,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [recoverySnapshot, showBnccReport, showRouteMap]);
+  }, [recoverySnapshot, showBnccReport, showRouteMap, showSettings]);
 
   // Swipe gestures on touchscreens (works identically in 3D and 2D races)
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -592,6 +606,18 @@ export default function App() {
     const clamped = clampSpeedFactor(nextFactor);
     setProfile((prev) => ({ ...prev, speedFactor: clamped }));
     engineRef.current?.setSpeedFactor(clamped, announce);
+  }, []);
+
+  const handleChangeTheme = useCallback((nextTheme: ThemeMode) => {
+    setProfile((prev) => ({ ...prev, theme: nextTheme }));
+  }, []);
+
+  const handleOpenSettings = useCallback(() => {
+    if (screenRef.current === 'playing') {
+      engineRef.current?.setMode('paused');
+      setScreen('paused');
+    }
+    setShowSettings(true);
   }, []);
 
   // ==================== SHARED BNCC GRADING ACROSS ALL 3 MODES ====================
@@ -775,7 +801,7 @@ export default function App() {
 
   return (
     <main
-      className={`relative h-screen h-[100dvh] w-screen overflow-hidden bg-[#0b1324] ${
+      className={`relative h-screen h-[100dvh] w-screen overflow-hidden bg-slate-100 text-slate-900 dark:bg-[#0b1324] dark:text-slate-50 ${
         isEarlyGrades ? 'early-grades-caps uppercase tracking-wide' : ''
       }`}
       onTouchStart={handleTouchStart}
@@ -793,6 +819,8 @@ export default function App() {
           onSelectGrade={handleSelectGrade}
           onSelectSubject={handleSelectSubject}
           onChangeSpeedFactor={(f) => handleChangeSpeedFactor(f, false)}
+          onChangeTheme={handleChangeTheme}
+          onOpenSettings={handleOpenSettings}
           onStart3D={handleStart3D}
           onStart2D={handleStart2D}
           onStartQuizOnly={handleStartQuizOnly}
@@ -811,8 +839,10 @@ export default function App() {
           telemetry={telemetry}
           grade={profile.selectedGrade}
           speedFactor={profile.speedFactor}
+          theme={profile.theme}
           activePlayMode={activeRaceModeLabel}
           paused={screen === 'paused'}
+          pauseFocusTrapActive={!showSettings}
           muted={profile.muted}
           musicMuted={profile.musicMuted}
           currentSongTitle={currentSongTitle}
@@ -824,6 +854,8 @@ export default function App() {
           onJump={() => engineRef.current?.jump()}
           onTurbo={() => engineRef.current?.activateTurbo()}
           onChangeSpeedFactor={handleChangeSpeedFactor}
+          onChangeTheme={handleChangeTheme}
+          onOpenSettings={handleOpenSettings}
           onTriggerChallengeNow={() => engineRef.current?.triggerBnccChallengeNow()}
           onTogglePause={handleTogglePause}
           onQuitToMenu={handleBackToMenu}
@@ -926,6 +958,25 @@ export default function App() {
         <RouteMapModal
           currentNeighborhoodIndex={telemetry.neighborhoodIndex}
           onClose={() => setShowRouteMap(false)}
+        />
+      )}
+
+      {/* Settings Menu (Dark/Light Theme, Speed, Audio & Display) */}
+      {showSettings && (
+        <SettingsModal
+          theme={profile.theme}
+          speedFactor={profile.speedFactor}
+          muted={profile.muted}
+          musicMuted={profile.musicMuted}
+          currentSongTitle={currentSongTitle}
+          isFullscreen={isFullscreen}
+          onChangeTheme={handleChangeTheme}
+          onChangeSpeedFactor={(f) => handleChangeSpeedFactor(f, false)}
+          onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
+          onNextSong={handleNextSong}
+          onToggleFullscreen={handleToggleFullscreen}
+          onClose={() => setShowSettings(false)}
         />
       )}
     </main>

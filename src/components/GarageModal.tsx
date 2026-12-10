@@ -91,18 +91,18 @@ export function GarageModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-[#0b1426]/90 px-3.5 text-sm font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
+            className="flex h-10 items-center gap-2 rounded-xl border border-slate-300/90 bg-white/94 px-3.5 text-sm font-semibold text-slate-900 shadow-lg hover:bg-slate-100 whitespace-nowrap dark:border-white/15 dark:bg-[#0b1426]/90 dark:text-white dark:hover:bg-slate-800"
           >
             <ArrowLeft className="h-4 w-4" />
             Menu
           </button>
 
-          <div className="rounded-xl border border-white/15 bg-[#0b1426]/90 px-4 py-1.5">
-            <h2 className="font-display text-base font-bold leading-tight text-white sm:text-lg">
+          <div className="rounded-xl border border-slate-300/90 bg-white/94 px-4 py-1.5 shadow-lg dark:border-white/15 dark:bg-[#0b1426]/90">
+            <h2 className="font-display text-base font-bold leading-tight text-slate-950 sm:text-lg dark:text-white">
               Oficina do Trenó · Itaúba - MT
             </h2>
             {!profile.musicMuted && !profile.muted && (
-              <div className="text-[11px] text-amber-200/85">
+              <div className="text-[11px] font-medium text-amber-800 dark:text-amber-200/85">
                 Tocando: {currentSongTitle}
               </div>
             )}
@@ -110,8 +110,8 @@ export function GarageModal({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-xl border border-amber-400/35 bg-[#0b1426]/90 px-3.5 py-2 text-sm font-bold text-amber-300">
-            <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+          <div className="flex items-center gap-2 rounded-xl border border-amber-500/45 bg-white/94 px-3.5 py-2 text-sm font-bold text-amber-700 shadow-lg dark:border-amber-400/35 dark:bg-[#0b1426]/90 dark:text-amber-300">
+            <Star className="h-4 w-4 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400" />
             <span className="font-mono-num">{profile.stars}</span>
           </div>
 
@@ -121,7 +121,7 @@ export function GarageModal({
             disabled={profile.musicMuted || profile.muted}
             aria-label={`Trocar música da oficina (atual: ${currentSongTitle})`}
             title={`Trocar música da oficina · Atual: ${currentSongTitle}`}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-[#0b1426]/90 text-amber-200 transition-colors hover:bg-slate-800 disabled:opacity-40"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300/90 bg-white/94 text-amber-700 shadow-lg transition-colors hover:bg-slate-100 disabled:opacity-40 dark:border-white/15 dark:bg-[#0b1426]/90 dark:text-amber-200 dark:hover:bg-slate-800"
           >
             <SkipForward className="h-4 w-4" />
           </button>
@@ -131,10 +131,10 @@ export function GarageModal({
             onClick={onToggleMusic}
             aria-label={profile.musicMuted ? 'Ativar música natalina' : 'Silenciar música natalina'}
             title={profile.musicMuted ? 'Ativar música natalina' : `Música: ${currentSongTitle}`}
-            className={`flex h-10 w-10 items-center justify-center rounded-xl border bg-[#0b1426]/90 transition-colors hover:bg-slate-800 ${
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border bg-white/94 shadow-lg transition-colors hover:bg-slate-100 dark:bg-[#0b1426]/90 dark:hover:bg-slate-800 ${
               profile.musicMuted || profile.muted
-                ? 'border-white/10 text-slate-500'
-                : 'border-amber-400/40 text-amber-300'
+                ? 'border-slate-300/80 text-slate-400 dark:border-white/10 dark:text-slate-500'
+                : 'border-amber-500/50 text-amber-700 dark:border-amber-400/40 dark:text-amber-300'
             }`}
           >
             <Music className="h-4 w-4" />
@@ -145,7 +145,7 @@ export function GarageModal({
             onClick={onToggleMute}
             aria-label={profile.muted ? 'Ativar som' : 'Silenciar som'}
             title={profile.muted ? 'Ativar som' : 'Silenciar todo o áudio'}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-[#0b1426]/90 text-white transition-colors hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300/90 bg-white/94 text-slate-800 shadow-lg transition-colors hover:bg-slate-100 dark:border-white/15 dark:bg-[#0b1426]/90 dark:text-white dark:hover:bg-slate-800"
           >
             {profile.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
@@ -153,7 +153,7 @@ export function GarageModal({
           <button
             type="button"
             onClick={onStartRace}
-            className="flex h-10 items-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-500 whitespace-nowrap"
+            className="flex h-10 items-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white shadow-md hover:bg-red-500 whitespace-nowrap"
           >
             <Play className="h-4 w-4 fill-white" />
             {webglUnavailable ? 'Correr em 2D' : 'Correr Agora'}
@@ -163,7 +163,7 @@ export function GarageModal({
 
       {/* Static Illustrated Sleigh Showcase when WebGL 3D preview is unavailable */}
       {webglUnavailable && (
-        <div className="pointer-events-auto mx-auto my-2 flex w-full max-w-3xl flex-col items-center gap-3 rounded-2xl border border-white/15 bg-[#0b1426]/92 p-4 shadow-xl sm:flex-row sm:justify-between sm:px-6">
+        <div className="pointer-events-auto mx-auto my-2 flex w-full max-w-3xl flex-col items-center gap-3 rounded-2xl border border-slate-300 bg-white/95 p-4 text-slate-900 shadow-xl sm:flex-row sm:justify-between sm:px-6 dark:border-white/15 dark:bg-[#0b1426]/92 dark:text-slate-100">
           <div className="flex items-center gap-4">
             <svg
               viewBox="0 0 220 110"
@@ -207,22 +207,24 @@ export function GarageModal({
               <ellipse cx="88" cy="48" rx="14" ry="11" fill="#16a34a" stroke="#facc15" strokeWidth="2" />
             </svg>
 
-            <div className="space-y-1 text-xs text-slate-300">
-              <div className="font-display text-sm font-bold text-white">
+            <div className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
+              <div className="font-display text-sm font-bold text-slate-950 dark:text-white">
                 Prévia do Trenó (Modo sem WebGL)
               </div>
               <div>
-                Pintura: <strong className="text-amber-300">{activePaint.name}</strong> · Patins:{' '}
-                <strong className="text-sky-300">{activeRunner.name}</strong>
+                Pintura:{' '}
+                <strong className="text-amber-800 dark:text-amber-300">{activePaint.name}</strong> · Patins:{' '}
+                <strong className="text-sky-700 dark:text-sky-300">{activeRunner.name}</strong>
               </div>
               <div>
-                Rastro: <strong className="text-emerald-300">{activeTrail.name}</strong> · Acessório:{' '}
-                <strong className="text-white">{activeAccessory.name}</strong>
+                Rastro:{' '}
+                <strong className="text-emerald-700 dark:text-emerald-300">{activeTrail.name}</strong> · Acessório:{' '}
+                <strong className="text-slate-950 dark:text-white">{activeAccessory.name}</strong>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-300">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
             <span>Velocidade: Nv {profile.upgrades.speed}</span>
             <span>Ímã: Nv {profile.upgrades.magnet}</span>
             <span>Escudo: Nv {profile.upgrades.shield}</span>
@@ -232,9 +234,9 @@ export function GarageModal({
       )}
 
       {/* Bottom Docked Customization Drawer — leaves top area clear for sleigh inspection */}
-      <section className="pointer-events-auto mx-auto w-full max-w-5xl rounded-2xl border border-white/15 bg-[#0b1426]/94 p-4 shadow-2xl">
+      <section className="pointer-events-auto mx-auto w-full max-w-5xl rounded-2xl border border-slate-300 bg-white/95 p-4 text-slate-900 shadow-2xl dark:border-white/15 dark:bg-[#0b1426]/94 dark:text-slate-100">
         {/* Tabs */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-white/10">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Categorias da oficina">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
@@ -247,8 +249,8 @@ export function GarageModal({
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors whitespace-nowrap sm:text-sm ${
                     active
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-amber-500 text-slate-950 dark:bg-amber-400'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-950 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
                   }`}
                 >
                   {tab.id === 'upgrades' && <Zap className="h-3.5 w-3.5" />}
@@ -260,7 +262,7 @@ export function GarageModal({
             })}
           </div>
 
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-slate-600 dark:text-slate-400">
             Ganhe mais estrelas coletando presentes e acertando desafios BNCC
           </span>
         </div>
@@ -278,19 +280,21 @@ export function GarageModal({
                 return (
                   <div
                     key={spec.key}
-                    className="flex flex-col justify-between rounded-xl border border-white/10 bg-slate-900/90 p-3.5"
+                    className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-slate-900/90"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-display text-sm font-bold text-white">{spec.name}</h3>
-                        <span className="font-mono-num text-xs font-bold text-amber-300">
+                        <h3 className="font-display text-sm font-bold text-slate-950 dark:text-white">
+                          {spec.name}
+                        </h3>
+                        <span className="font-mono-num text-xs font-bold text-amber-700 dark:text-amber-300">
                           Nv {lv}/{spec.maxLevel}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                         {spec.description}
                       </p>
-                      <p className="mt-2 text-xs font-medium text-sky-300">
+                      <p className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">
                         {spec.effectLabel(lv)}
                       </p>
 
@@ -300,7 +304,9 @@ export function GarageModal({
                           <div
                             key={i}
                             className={`h-1.5 flex-1 rounded-sm ${
-                              i < lv ? 'bg-amber-400' : 'bg-slate-700'
+                              i < lv
+                                ? 'bg-amber-500 dark:bg-amber-400'
+                                : 'bg-slate-300 dark:bg-slate-700'
                             }`}
                           />
                         ))}
@@ -313,10 +319,10 @@ export function GarageModal({
                       onClick={() => onUpgrade(spec.key)}
                       className={`mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
                         isMax
-                          ? 'bg-emerald-950/80 text-emerald-300'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
                           : canAfford
-                            ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
-                            : 'bg-slate-800 text-slate-500'
+                            ? 'bg-amber-500 text-slate-950 hover:bg-amber-400 dark:bg-amber-400 dark:hover:bg-amber-300'
+                            : 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-500'
                       }`}
                     >
                       {isMax ? (
@@ -349,31 +355,41 @@ export function GarageModal({
                     onClick={() => onSelectOrBuyPaint(p.id)}
                     className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors ${
                       equipped
-                        ? 'border-amber-400 bg-slate-800'
-                        : 'border-white/10 bg-slate-900/90 hover:border-white/25'
+                        ? 'border-amber-500 bg-amber-50 dark:border-amber-400 dark:bg-slate-800'
+                        : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-white/10 dark:bg-slate-900/90 dark:hover:border-white/25'
                     }`}
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <span
-                          className="h-5 w-5 rounded-md border border-white/25"
+                          className="h-5 w-5 rounded-md border border-slate-400/50 dark:border-white/25"
                           style={{ backgroundColor: p.primaryHex }}
                         />
                         <span
-                          className="h-5 w-3 rounded-md border border-white/20"
+                          className="h-5 w-3 rounded-md border border-slate-400/50 dark:border-white/20"
                           style={{ backgroundColor: p.accentHex }}
                         />
-                        <span className="font-display text-sm font-bold text-white">{p.name}</span>
+                        <span className="font-display text-sm font-bold text-slate-950 dark:text-white">
+                          {p.name}
+                        </span>
                       </div>
-                      <p className="mt-1.5 text-xs text-slate-300">{p.description}</p>
+                      <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+                        {p.description}
+                      </p>
                     </div>
                     <div className="mt-3 flex items-center gap-1.5 text-xs font-bold">
                       {equipped ? (
-                        <span className="text-emerald-300">Equipado</span>
+                        <span className="text-emerald-700 dark:text-emerald-300">Equipado</span>
                       ) : unlocked ? (
-                        <span className="text-sky-300">Selecionar</span>
+                        <span className="text-sky-700 dark:text-sky-300">Selecionar</span>
                       ) : (
-                        <span className={canAfford ? 'text-amber-300' : 'text-slate-500'}>
+                        <span
+                          className={
+                            canAfford
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }
+                        >
                           <Lock className="mr-1 inline h-3 w-3" />
                           Desbloquear · {p.cost} ★
                         </span>
@@ -399,27 +415,37 @@ export function GarageModal({
                     onClick={() => onSelectOrBuyRunner(r.id)}
                     className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors ${
                       equipped
-                        ? 'border-amber-400 bg-slate-800'
-                        : 'border-white/10 bg-slate-900/90 hover:border-white/25'
+                        ? 'border-amber-500 bg-amber-50 dark:border-amber-400 dark:bg-slate-800'
+                        : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-white/10 dark:bg-slate-900/90 dark:hover:border-white/25'
                     }`}
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <span
-                          className="h-5 w-5 rounded-md border border-white/25"
+                          className="h-5 w-5 rounded-md border border-slate-400/50 dark:border-white/25"
                           style={{ backgroundColor: r.colorHex }}
                         />
-                        <span className="font-display text-sm font-bold text-white">{r.name}</span>
+                        <span className="font-display text-sm font-bold text-slate-950 dark:text-white">
+                          {r.name}
+                        </span>
                       </div>
-                      <p className="mt-1.5 text-xs text-slate-300">{r.description}</p>
+                      <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+                        {r.description}
+                      </p>
                     </div>
                     <div className="mt-3 text-xs font-bold">
                       {equipped ? (
-                        <span className="text-emerald-300">Equipado</span>
+                        <span className="text-emerald-700 dark:text-emerald-300">Equipado</span>
                       ) : unlocked ? (
-                        <span className="text-sky-300">Selecionar</span>
+                        <span className="text-sky-700 dark:text-sky-300">Selecionar</span>
                       ) : (
-                        <span className={canAfford ? 'text-amber-300' : 'text-slate-500'}>
+                        <span
+                          className={
+                            canAfford
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }
+                        >
                           <Lock className="mr-1 inline h-3 w-3" />
                           Desbloquear · {r.cost} ★
                         </span>
@@ -445,27 +471,37 @@ export function GarageModal({
                     onClick={() => onSelectOrBuyTrail(t.id)}
                     className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors ${
                       equipped
-                        ? 'border-amber-400 bg-slate-800'
-                        : 'border-white/10 bg-slate-900/90 hover:border-white/25'
+                        ? 'border-amber-500 bg-amber-50 dark:border-amber-400 dark:bg-slate-800'
+                        : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-white/10 dark:bg-slate-900/90 dark:hover:border-white/25'
                     }`}
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <span
-                          className="h-5 w-5 rounded-full border border-white/30"
+                          className="h-5 w-5 rounded-full border border-slate-400/50 dark:border-white/30"
                           style={{ backgroundColor: t.colorHex }}
                         />
-                        <span className="font-display text-sm font-bold text-white">{t.name}</span>
+                        <span className="font-display text-sm font-bold text-slate-950 dark:text-white">
+                          {t.name}
+                        </span>
                       </div>
-                      <p className="mt-1.5 text-xs text-slate-300">{t.description}</p>
+                      <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+                        {t.description}
+                      </p>
                     </div>
                     <div className="mt-3 text-xs font-bold">
                       {equipped ? (
-                        <span className="text-emerald-300">Equipado</span>
+                        <span className="text-emerald-700 dark:text-emerald-300">Equipado</span>
                       ) : unlocked ? (
-                        <span className="text-sky-300">Selecionar</span>
+                        <span className="text-sky-700 dark:text-sky-300">Selecionar</span>
                       ) : (
-                        <span className={canAfford ? 'text-amber-300' : 'text-slate-500'}>
+                        <span
+                          className={
+                            canAfford
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }
+                        >
                           <Lock className="mr-1 inline h-3 w-3" />
                           Desbloquear · {t.cost} ★
                         </span>
@@ -491,21 +527,31 @@ export function GarageModal({
                     onClick={() => onSelectOrBuyAccessory(acc.id)}
                     className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors ${
                       equipped
-                        ? 'border-amber-400 bg-slate-800'
-                        : 'border-white/10 bg-slate-900/90 hover:border-white/25'
+                        ? 'border-amber-500 bg-amber-50 dark:border-amber-400 dark:bg-slate-800'
+                        : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-white/10 dark:bg-slate-900/90 dark:hover:border-white/25'
                     }`}
                   >
                     <div>
-                      <div className="font-display text-sm font-bold text-white">{acc.name}</div>
-                      <p className="mt-1.5 text-xs text-slate-300">{acc.description}</p>
+                      <div className="font-display text-sm font-bold text-slate-950 dark:text-white">
+                        {acc.name}
+                      </div>
+                      <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+                        {acc.description}
+                      </p>
                     </div>
                     <div className="mt-3 text-xs font-bold">
                       {equipped ? (
-                        <span className="text-emerald-300">Equipado</span>
+                        <span className="text-emerald-700 dark:text-emerald-300">Equipado</span>
                       ) : unlocked ? (
-                        <span className="text-sky-300">Selecionar</span>
+                        <span className="text-sky-700 dark:text-sky-300">Selecionar</span>
                       ) : (
-                        <span className={canAfford ? 'text-amber-300' : 'text-slate-500'}>
+                        <span
+                          className={
+                            canAfford
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }
+                        >
                           <Lock className="mr-1 inline h-3 w-3" />
                           Desbloquear · {acc.cost} ★
                         </span>

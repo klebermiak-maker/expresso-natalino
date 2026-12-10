@@ -380,6 +380,7 @@ export const DEFAULT_PROFILE: PlayerProfile = {
   speedFactor: 1.0,
   muted: false,
   musicMuted: false,
+  theme: 'dark',
 };
 
 export function loadPlayerProfile(): PlayerProfile {
@@ -387,6 +388,7 @@ export function loadPlayerProfile(): PlayerProfile {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_PROFILE };
     const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
+    const theme = parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'dark';
     return {
       ...DEFAULT_PROFILE,
       ...parsed,
@@ -398,6 +400,7 @@ export function loadPlayerProfile(): PlayerProfile {
       unlockedTrails: parsed.unlockedTrails?.length ? parsed.unlockedTrails : ['neve'],
       unlockedAccessories: parsed.unlockedAccessories?.length ? parsed.unlockedAccessories : ['saco_classico'],
       speedFactor: clampSpeedFactor(parsed.speedFactor ?? 1.0),
+      theme,
     };
   } catch {
     return { ...DEFAULT_PROFILE };

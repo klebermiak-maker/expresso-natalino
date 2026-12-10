@@ -11,7 +11,7 @@ export function stopSpeech(): void {
   }
 }
 
-export function speakPtBr(text: string, rate = 0.96): boolean {
+export function speakPtBr(text: string, rate = 0.96, onEnd?: () => void): boolean {
   if (!isSpeechSupported()) return false;
   try {
     window.speechSynthesis.cancel();
@@ -25,6 +25,11 @@ export function speakPtBr(text: string, rate = 0.96): boolean {
       voices.find((v) => v.lang.toLowerCase().startsWith('pt'));
     if (ptVoice) {
       utterance.voice = ptVoice;
+    }
+
+    if (onEnd) {
+      utterance.onend = () => onEnd();
+      utterance.onerror = () => onEnd();
     }
 
     window.speechSynthesis.speak(utterance);

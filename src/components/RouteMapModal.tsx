@@ -83,14 +83,19 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
         body: JSON.stringify({ focusArea }),
       });
       const rawText = await res.text();
-      let data: Partial<GroundedRouteResponse> & { error?: string } = {};
+      let data: Partial<GroundedRouteResponse> & { error?: string; details?: string } = {};
       try {
-        data = JSON.parse(rawText) as Partial<GroundedRouteResponse> & { error?: string };
+        data = JSON.parse(rawText) as Partial<GroundedRouteResponse> & {
+          error?: string;
+          details?: string;
+        };
       } catch {
         throw new Error(`HTTP ${res.status}: resposta inválida do servidor de rota.`);
       }
       if (!res.ok) {
-        throw new Error(data.error || `HTTP ${res.status} ao consultar /api/itauba-route`);
+        throw new Error(
+          data.details || data.error || `HTTP ${res.status} ao consultar /api/itauba-route`,
+        );
       }
       setGroundedData({
         summary: data.summary || '',
@@ -113,25 +118,25 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#060b17]/82 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/45 p-4 dark:bg-[#060b17]/82">
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="route-map-title"
-        className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-white/15 bg-[#0c162b] p-5 shadow-2xl sm:p-6"
+        className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-2xl sm:p-6 dark:border-white/15 dark:bg-[#0c162b] dark:text-slate-100"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4 dark:border-white/10">
           <div>
             <h2
               id="route-map-title"
-              className="font-display text-xl font-bold text-white sm:text-2xl"
+              className="font-display text-xl font-bold text-slate-950 sm:text-2xl dark:text-white"
             >
               Trajeto Real em Itaúba - Mato Grosso
             </h2>
-            <p className="mt-0.5 text-xs text-slate-300">
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
               Saída da Escola Municipal Educandário Nossa Senhora Aparecida (Rua Madre Bárbara Maix) passando pelas 7 etapas da cidade
             </p>
           </div>
@@ -139,7 +144,7 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
             type="button"
             onClick={onClose}
             aria-label="Fechar mapa da rota"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-white/15 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -150,7 +155,7 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
           {/* 7 Real Neighborhood Stops */}
           <div>
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-amber-300">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                 Ordem dos Bairros na Corrida (7 Etapas)
               </h3>
               <div className="flex flex-wrap items-center gap-2">
@@ -165,7 +170,7 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                     );
                   }}
                   aria-label="Consultar Rota Completa pelos 7 pontos de Itaúba"
-                  className="flex h-9 items-center gap-2 rounded-lg bg-sky-500 px-3.5 text-xs font-bold text-slate-950 transition-colors hover:bg-sky-400"
+                  className="flex h-9 items-center gap-2 rounded-lg bg-sky-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
                 >
                   {loading ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -179,7 +184,7 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Abrir rota completa de Itaúba no Google Maps"
-                  className="flex h-9 items-center gap-1.5 rounded-lg border border-sky-400/40 bg-slate-900 px-3 text-xs font-semibold text-sky-200 hover:bg-slate-800"
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-sky-500/45 bg-sky-50 px-3 text-xs font-semibold text-sky-900 hover:bg-sky-100 dark:border-sky-400/40 dark:bg-slate-900 dark:text-sky-200 dark:hover:bg-slate-800"
                 >
                   Abrir rota no Google Maps
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -204,8 +209,8 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                     key={stop.id}
                     className={`flex items-start gap-3 rounded-xl border p-3 transition-colors ${
                       isCurrent
-                        ? 'border-amber-400/60 bg-slate-900'
-                        : 'border-white/10 bg-slate-950/60'
+                        ? 'border-amber-500/70 bg-amber-50/70 dark:border-amber-400/60 dark:bg-slate-900'
+                        : 'border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-slate-950/60'
                     }`}
                   >
                     <div
@@ -214,26 +219,28 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                         isStart
                           ? 'bg-red-600 text-white'
                           : isCurrent
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-slate-800 text-slate-200'
+                            ? 'bg-amber-500 text-slate-950 dark:bg-amber-400'
+                            : 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
                       }`}
                     >
                       {isStart ? <School className="h-4 w-4" /> : stop.order}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-display text-sm font-bold text-white">
+                        <span className="font-display text-sm font-bold text-slate-950 dark:text-white">
                           {stop.order}. {stop.name}
                         </span>
                         <span
-                          className="font-mono-num text-[11px] text-slate-400"
+                          className="font-mono-num text-[11px] text-slate-600 dark:text-slate-400"
                           title="Marco usado apenas na corrida do jogo"
                         >
                           Distância no jogo: {stop.startMeters}m
                         </span>
                       </div>
-                      <div className="text-xs text-sky-300">{stop.subtitle}</div>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+                      <div className="text-xs font-medium text-sky-700 dark:text-sky-300">
+                        {stop.subtitle}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                         {stop.description}
                       </p>
                       <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] font-semibold">
@@ -247,7 +254,7 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                               directMapsUrl,
                             )
                           }
-                          className="text-amber-300 hover:underline disabled:opacity-50"
+                          className="text-amber-800 hover:underline disabled:opacity-50 dark:text-amber-300"
                         >
                           Consultar detalhes
                         </button>
@@ -256,7 +263,7 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={mapsLinkLabel}
-                          className="inline-flex items-center gap-1 text-sky-300 hover:underline"
+                          className="inline-flex items-center gap-1 text-sky-700 hover:underline dark:text-sky-300"
                         >
                           Abrir no Google Maps
                           <ExternalLink className="h-3 w-3" />
@@ -271,9 +278,9 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
 
           {/* Verified Local Itinerary Panel (always works even offline / without GEMINI_API_KEY) */}
           {showVerifiedItinerary && (
-            <div className="rounded-xl border border-amber-400/35 bg-slate-900/90 p-4">
+            <div className="rounded-xl border border-amber-400/60 bg-amber-50/70 p-4 dark:border-amber-400/35 dark:bg-slate-900/90">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
+                <div className="flex items-center gap-2 text-sm font-bold text-amber-900 dark:text-amber-300">
                   <Route className="h-4 w-4" />
                   Itinerário Completo Verificado · 7 Etapas em Itaúba - MT
                 </div>
@@ -282,32 +289,32 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Abrir itinerário completo no Google Maps"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
                 >
                   Abrir no Google Maps
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
-              <p className="mt-1.5 text-xs text-slate-300">
+              <p className="mt-1.5 text-xs text-slate-700 dark:text-slate-300">
                 Sequência oficial da entrega natalina a partir da Escola Municipal Educandário Nossa Senhora Aparecida. As distâncias em metros abaixo representam a{' '}
-                <strong className="text-white">distância do jogo</strong> na pista da corrida.
+                <strong className="text-slate-950 dark:text-white">distância do jogo</strong> na pista da corrida.
               </p>
-              <ol className="mt-3 space-y-1.5 text-xs text-slate-200">
+              <ol className="mt-3 space-y-1.5 text-xs text-slate-800 dark:text-slate-200">
                 {ITAUBA_STREETS.map((stop) => {
                   const url = buildStopMapsUrl(stop.order, stop.name);
                   return (
                     <li
                       key={stop.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-950/60"
                     >
                       <div>
-                        <span className="font-semibold text-white">
+                        <span className="font-semibold text-slate-950 dark:text-white">
                           Etapa {stop.order}: {stop.name}
                         </span>{' '}
-                        <span className="text-slate-400">({stop.subtitle})</span>
+                        <span className="text-slate-600 dark:text-slate-400">({stop.subtitle})</span>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-mono-num text-[11px] text-amber-300">
+                        <span className="font-mono-num text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                           Distância no jogo: {stop.startMeters}m
                         </span>
                         <a
@@ -319,7 +326,7 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                               ? 'Abrir Escola Municipal Educandário no Google Maps'
                               : `Abrir ${stop.name} no Google Maps`
                           }
-                          className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:underline"
+                          className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:underline dark:text-sky-300"
                         >
                           Maps
                           <ExternalLink className="h-3 w-3" />
@@ -333,13 +340,13 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
           )}
 
           {/* Interactive Lookup Response Panel */}
-          <div className="rounded-xl border border-white/15 bg-slate-950/75 p-4">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/15 dark:bg-slate-950/75">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <MapPin className="h-4 w-4 text-sky-400" />
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-950 dark:text-white">
+                <MapPin className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                 Informações do Trajeto · Itaúba - MT
               </div>
-              <span className="font-mono-num text-[11px] text-slate-400">
+              <span className="font-mono-num text-[11px] text-slate-600 dark:text-slate-400">
                 11.0616° S, 55.2768° W
               </span>
             </div>
@@ -348,9 +355,9 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
               <div
                 role="status"
                 aria-live="polite"
-                className="mt-4 flex items-center gap-2.5 text-sm text-sky-200"
+                className="mt-4 flex items-center gap-2.5 text-sm text-sky-800 dark:text-sky-200"
               >
-                <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+                <Loader2 className="h-4 w-4 animate-spin text-sky-600 dark:text-sky-400" />
                 Consultando informações para {selectedStopName}...
               </div>
             )}
@@ -359,10 +366,10 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
               <div
                 role="status"
                 aria-live="polite"
-                className="mt-3 space-y-2.5 rounded-lg border border-amber-400/35 bg-amber-950/40 p-3.5 text-xs text-amber-100"
+                className="mt-3 space-y-2.5 rounded-lg border border-amber-400/60 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-400/35 dark:bg-amber-950/40 dark:text-amber-100"
               >
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
                   <p className="leading-relaxed">{friendlyError}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pl-6">
@@ -370,14 +377,14 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                     href={selectedFallbackUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
                   >
                     Abrir no Google Maps
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </div>
                 {isDev && devErrorDetail && (
-                  <p className="pl-6 font-mono text-[11px] text-amber-200/80">
+                  <p className="pl-6 font-mono text-[11px] text-amber-900/80 dark:text-amber-200/80">
                     [Desenvolvimento] {devErrorDetail}
                   </p>
                 )}
@@ -385,16 +392,16 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
             )}
 
             {!loading && !friendlyError && !groundedData && (
-              <p className="mt-2.5 text-xs leading-relaxed text-slate-400">
-                Clique em <strong className="text-slate-200">Consultar detalhes</strong> em qualquer etapa acima, abra diretamente no{' '}
-                <strong className="text-slate-200">Google Maps</strong>, ou use{' '}
-                <strong className="text-slate-200">Consultar Rota Completa</strong> para ver o itinerário completo saindo da Escola Municipal Educandário.
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                Clique em <strong className="text-slate-900 dark:text-slate-200">Consultar detalhes</strong> em qualquer etapa acima, abra diretamente no{' '}
+                <strong className="text-slate-900 dark:text-slate-200">Google Maps</strong>, ou use{' '}
+                <strong className="text-slate-900 dark:text-slate-200">Consultar Rota Completa</strong> para ver o itinerário completo saindo da Escola Municipal Educandário.
               </p>
             )}
 
             {groundedData && !loading && (
               <div className="mt-3 space-y-4">
-                <div className="space-y-2 text-xs leading-relaxed text-slate-200 sm:text-sm">
+                <div className="space-y-2 text-xs leading-relaxed text-slate-800 sm:text-sm dark:text-slate-200">
                   {groundedData.summary
                     .split('\n')
                     .map((line) => line.trim())
@@ -405,8 +412,8 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                 </div>
 
                 {groundedData.places.length > 0 && (
-                  <div className="border-t border-white/10 pt-3">
-                    <div className="mb-2 text-xs font-semibold text-amber-300">
+                  <div className="border-t border-slate-200 pt-3 dark:border-white/10">
+                    <div className="mb-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
                       Locais Verificados no Google Maps
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -416,17 +423,19 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
                           href={place.uri}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-start justify-between gap-2 rounded-lg border border-white/10 bg-slate-900 px-3 py-2.5 text-xs transition-colors hover:border-sky-400/60 hover:bg-slate-800"
+                          className="flex items-start justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs transition-colors hover:border-sky-500 hover:bg-sky-50/50 dark:border-white/10 dark:bg-slate-900 dark:hover:border-sky-400/60 dark:hover:bg-slate-800"
                         >
                           <div className="min-w-0">
-                            <div className="truncate font-semibold text-sky-200">{place.title}</div>
+                            <div className="truncate font-semibold text-sky-800 dark:text-sky-200">
+                              {place.title}
+                            </div>
                             {place.snippet && (
-                              <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-400">
+                              <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-400">
                                 {place.snippet}
                               </p>
                             )}
                           </div>
-                          <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+                          <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
                         </a>
                       ))}
                     </div>
@@ -438,11 +447,11 @@ export function RouteMapModal({ currentNeighborhoodIndex = 1, onClose }: RouteMa
         </div>
 
         {/* Footer */}
-        <div className="mt-4 flex justify-end border-t border-white/10 pt-3">
+        <div className="mt-4 flex justify-end border-t border-slate-200 pt-3 dark:border-white/10">
           <button
             type="button"
             onClick={onClose}
-            className="h-10 rounded-xl bg-amber-400 px-5 text-sm font-bold text-slate-950 hover:bg-amber-300"
+            className="h-10 rounded-xl bg-amber-500 px-5 text-sm font-bold text-slate-950 hover:bg-amber-400 dark:bg-amber-400 dark:hover:bg-amber-300"
           >
             Fechar Mapa da Rota
           </button>

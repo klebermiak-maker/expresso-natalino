@@ -6,6 +6,8 @@ export type SubjectType = 'portugues' | 'matematica';
 
 export type PlayMode = '3d' | '2d' | 'quiz';
 
+export type ThemeMode = 'dark' | 'light';
+
 export type GameScreen =
   | 'menu'
   | 'playing'
@@ -88,6 +90,7 @@ export interface PlayerProfile {
   speedFactor: number; // 0.5..1.5 player-controlled sleigh speed multiplier
   muted: boolean;
   musicMuted: boolean;
+  theme: ThemeMode;
 }
 
 export interface RunTelemetry {

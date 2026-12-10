@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html,
@@ -10,9 +11,16 @@
     padding: 0;
     overflow: hidden;
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    touch-action: manipulation;
+  }
+
+  html.dark,
+  html.dark body,
+  html.dark #root {
     background-color: #0b1324;
     color: #f8fafc;
-    touch-action: manipulation;
   }
 
   h1,
@@ -28,6 +36,11 @@
   }
 
   :focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+  }
+
+  html.dark :focus-visible {
     outline: 3px solid #facc15;
     outline-offset: 2px;
   }
